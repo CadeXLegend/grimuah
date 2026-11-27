@@ -1821,26 +1821,7 @@ const Parser = struct {
             // own node where both of them are
             self.module.addDescendants(node, extends_clause_nodes);
         }
-        if (self.atWord("implements")) {
-            self.pos += 1;
-            const heritage_from = self.pos;
-            // the clause is a comma separated list of type references, and a type extent
-            // stops at the `,` between two of them: `class K implements A, B {}` ended the
-            // class where `B` began and lost the body with no unknown node to show for it
-            while (!self.atEnd() and !self.atPunct("{")) {
-                if (self.atPunct(",")) {
-                    self.pos += 1;
-                    continue;
-                }
-                const before = self.pos;
-                self.skipType(.brace_starts_body);
-                // a token the extent refuses to start a type with is not a member of the
-                // clause either, so the class ends here and the statement that follows
-                // reports the token that did it
-                if (self.pos == before) break;
-            }
-            self.module.addDescendants(node, self.heritageNodes(heritage_from, self.pos));
-        }
+        if (self.atWord("implements")) self.skipImplementsClause(node);
         if (self.atPunct("{")) try self.parseClassBody(node);
         self.closeNode(node, from);
         return node;
@@ -1892,22 +1873,7 @@ const Parser = struct {
             // `Identifier` the tree drops, and `constructor` is the one member
             // typescript declares with no name node at all
             if (self.atPunct("[") and self.atIndexSignature()) {
-                // `[key: string]: T` declares a signature rather than a computed name:
-                // its bracket holds a parameter, which is a word followed by that
-                // parameter's own `:`
-                self.module.addDescendants(parent, index_signature_nodes);
-                self.pos += 1;
-                if (!self.atEnd()) self.pos += 1;
-                if (self.atPunct(":")) {
-                    self.pos += 1;
-                    self.skipTypeCounting(parent, .annotation_before_value);
-                }
-                if (self.atPunct("]")) self.pos += 1;
-                if (self.atPunct(":")) {
-                    self.pos += 1;
-                    self.skipTypeCounting(parent, .annotation_before_value);
-                }
-                if (self.atPunct(";")) self.pos += 1;
+                self.skipIndexSignature(parent);
                 continue;
             }
 
@@ -1987,6 +1953,51 @@ const Parser = struct {
             if (self.atPunct(";")) self.pos += 1;
         }
         if (self.atPunct("}")) self.pos += 1;
+    }
+
+    /// consume an index signature, `[key: string]: T`, recording the nodes it stands for
+    /// on the class that declares it
+    ///
+    /// the bracket holds a parameter, whose name binds nothing: `[key: string]` declares
+    /// no `key` that any rule could read
+    fn skipIndexSignature(self: *Parser, owner: ir.NodeIndex) void {
+        self.module.addDescendants(owner, index_signature_nodes);
+        self.pos += 1; // [
+        if (!self.atEnd()) self.pos += 1; // the parameter's own name
+        if (self.atPunct(":")) {
+            self.pos += 1;
+            self.skipTypeCounting(owner, .annotation_before_value);
+        }
+        if (self.atPunct("]")) self.pos += 1;
+        if (self.atPunct(":")) {
+            self.pos += 1;
+            self.skipTypeCounting(owner, .annotation_before_value);
+        }
+        if (self.atPunct(";")) self.pos += 1;
+    }
+
+    /// consume an `implements` clause and record the nodes it stands for
+    ///
+    /// the clause is a comma separated list of type references, and it ends at the brace
+    /// that opens the class body. a single type extent stops at the `,` between two of
+    /// them, so `class K implements A, B {}` ended the class where `B` began and lost the
+    /// body with no unknown node to show for it
+    fn skipImplementsClause(self: *Parser, owner: ir.NodeIndex) void {
+        self.pos += 1;
+        const heritage_from = self.pos;
+        while (!self.atEnd() and !self.atPunct("{")) {
+            if (self.atPunct(",")) {
+                self.pos += 1;
+                continue;
+            }
+            const before = self.pos;
+            self.skipType(.brace_starts_body);
+            // a token the extent refuses to start a type with does not begin another type
+            // either, so the class ends here and the statement after it reports the token
+            // that did it
+            if (self.pos == before) break;
+        }
+        self.module.addDescendants(owner, self.heritageNodes(heritage_from, self.pos));
     }
 
     /// whether the `[` under the cursor opens an index signature rather than a computed
@@ -2411,7 +2422,7 @@ const Parser = struct {
                     orphan_question_dot += @intFromBool(optional);
                     continue;
                 }
-                const name = if (name_from == self.pos) self.peek().?.text else self.source[self.tokens[name_from].start..self.peek().?.end];
+                const name = self.memberName(name_from, self.peek().?);
                 self.pos += 1;
                 const member = try self.addNode(.member, from);
                 self.module.nodes.items[member].name = name;
@@ -2870,6 +2881,13 @@ const Parser = struct {
             if (!contains(&type_argument_punctuation, token.text)) return null;
         }
         return null;
+    }
+
+    /// the name a member access reads, from the token a private name opens with to the
+    /// word that ends it. any other name is the word alone
+    fn memberName(self: *const Parser, from: usize, word: Token) []const u8 {
+        if (from == self.pos) return word.text;
+        return self.source[self.tokens[from].start..word.end];
     }
 
     /// the `>` that closes the angle list opened at `open_index`, for the two positions

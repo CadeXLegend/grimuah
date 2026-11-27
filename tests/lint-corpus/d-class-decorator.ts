@@ -13,8 +13,8 @@ function tagged(label: string): (value: unknown) => void {
   };
 }
 
-// a class decorator, an exported class decorated, and a member decorator on a
-// field and on a method
+// a class decorator, a decorator written above an exported class, and a member
+// decorator on a field and on a method
 @sealed
 export class Plain {
   @tagged("field")
