@@ -592,6 +592,12 @@ pub const Rule = struct {
     /// added after the migration has no twin there: the corpus in
     /// `tests/oracle/` is what pins it instead, which is why the guard reads
     /// this field rather than assuming every rule is covered
+    ///
+    /// the field is a claim the guard tests are held to, in both directions: a
+    /// rule flagged here must have a message the differential recognises and a
+    /// layer it runs, and a rule flagged off must have neither. a rule in the
+    /// hygiene layer can never be flagged on, because the token engine has no
+    /// hygiene rule and the differential runs that layer off
     oracle: bool = true,
     /// this rule reports through the project index rather than per file, so the
     /// engine collects every file's declared return types as it reads them and
@@ -752,6 +758,10 @@ pub const smoke_module_suffix = ".smoke.ts";
 
 /// the hygiene layer. the wording is biome's own, so a project that ran the
 /// biome step before reads the same message from the native engine
+///
+/// no rule here is one `src/rules/parity.zig` compares: the token engine in
+/// `src/lint.zig` carries no hygiene rule at all, so the differential runs this
+/// layer off and `tests/oracle/hygiene-corpus.tsv` is what pins the five instead
 pub const unused_import = "This import is unused.";
 pub const unused_variable = "This variable {s} is unused.";
 pub const unused_function = "This function {s} is unused.";
@@ -1213,6 +1223,9 @@ pub const all = [_]Rule{
         .message = unused_import,
         .syntax = .ir,
         .match = hygiene.checkUnusedImports,
+        // no twin: the differential runs the engine with this layer off, so
+        // `tests/oracle/hygiene-corpus.tsv` pins the five hygiene rules instead
+        .oracle = false,
     },
     .{
         .name = "unused-variable",
@@ -1221,6 +1234,7 @@ pub const all = [_]Rule{
         .message = unused_variable,
         .syntax = .ir,
         .match = hygiene.checkUnusedVariables,
+        .oracle = false,
     },
     .{
         .name = "prefer-const",
@@ -1229,6 +1243,7 @@ pub const all = [_]Rule{
         .message = use_const,
         .syntax = .ir,
         .match = hygiene.checkUseConst,
+        .oracle = false,
     },
     .{
         .name = "constant-condition",
@@ -1237,6 +1252,7 @@ pub const all = [_]Rule{
         .message = constant_condition,
         .syntax = .ir,
         .match = hygiene.checkConstantCondition,
+        .oracle = false,
     },
     .{
         .name = "unreachable-code",
@@ -1245,6 +1261,7 @@ pub const all = [_]Rule{
         .message = unreachable_code,
         .syntax = .ir,
         .match = hygiene.checkUnreachable,
+        .oracle = false,
     },
 };
 
