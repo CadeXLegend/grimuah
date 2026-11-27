@@ -1640,12 +1640,7 @@ const Parser = struct {
             }
         }
         if (declaration_modifiers != 0) self.module.addDescendants(node, declaration_modifiers);
-        if (self.atPunct("<")) {
-            self.module.addDescendants(node, self.typeParameterNodesAt(self.pos));
-            // the extent this skips runs past the `>` into the parameter list that
-            // follows, and that list is a recorded gap below
-            self.skipType(.brace_starts_object);
-        }
+        if (self.atPunct("<")) self.skipTypeParameterList(node);
         try self.parseParameterList(node);
         if (self.atPunct(":")) {
             self.pos += 1;
@@ -1770,10 +1765,7 @@ const Parser = struct {
                 self.pos += 1;
             }
         }
-        if (self.atPunct("<")) {
-            self.module.addDescendants(node, self.typeParameterNodesAt(self.pos));
-            self.skipType(.brace_starts_object);
-        }
+        if (self.atPunct("<")) self.skipTypeParameterList(node);
         if (self.atWord("extends")) {
             self.pos += 1;
             // the base is a type reference (`Base`, `ns.Base`) or a call that
@@ -1848,10 +1840,7 @@ const Parser = struct {
                 optional_member_start = @intCast(from);
                 self.pos += 1;
             }
-            if (self.atPunct("<")) {
-                self.module.addDescendants(parent, self.typeParameterNodesAt(self.pos));
-                self.skipType(.brace_starts_object);
-            }
+            if (self.atPunct("<")) self.skipTypeParameterList(parent);
 
             if (self.atPunct("(")) {
                 if (optional_member_start) |start_token| {
@@ -2395,7 +2384,17 @@ const Parser = struct {
 
     fn parsePrimary(self: *Parser) anyerror!ir.NodeIndex {
         const from = self.begin();
-        const token = self.peek() orelse return self.parseUnknown();
+        // a JSX element leaves no token, so an expression the element was the whole
+        // of arrives with the cursor already past it: `<Panel />` as an arrow body
+        // leaves the `;` under the cursor, and as a binary operand the `,` or `)`
+        // that ends the expression
+        const token = self.peek() orelse {
+            if (try self.erasedJsxElement()) |erased| return erased;
+            return self.parseUnknown();
+        };
+        if (endsErasedExpression(token)) {
+            if (try self.erasedJsxElement()) |erased| return erased;
+        }
 
         if (token.isLiteral()) {
             self.pos += 1;
@@ -2551,7 +2550,7 @@ const Parser = struct {
                     self.module.addDescendants(node, function_name_node);
                     self.pos += 1;
                 }
-                if (self.atPunct("<")) self.skipTypeCounting(node, .brace_starts_object);
+                if (self.atPunct("<")) self.skipTypeParameterList(node);
                 try self.parseParameterList(node);
                 if (self.atPunct(":")) {
                     self.pos += 1;
@@ -2713,6 +2712,9 @@ const Parser = struct {
             // without it the `<` is read as a comparison and the tree grows a
             // node the walk order cannot account for
             ",", ";", ".", "?.", "[", "]", "(", ")", "{", "}", "?", ":", "|", "&", "=>", "...",
+            // `=` is a type parameter's default, `<T = unknown>`, which is a list
+            // of its own rather than a type argument and closes at its own `>`
+            "=",
         };
         var depth: usize = 0;
         var index = open_index;
@@ -2969,6 +2971,37 @@ const Parser = struct {
         self.module.addDescendants(owner, self.skipTypeNodes(stop));
     }
 
+    /// the JSX element between the token just consumed and the one under the cursor,
+    /// for the positions the lexer's erasure left an expression with no token of its
+    /// own
+    ///
+    /// a tag leaves no token on purpose, so no token rule can match inside one, and
+    /// the element name is kept in `Lexed.jsx_names` instead. the bytes are still in
+    /// the source, so the extent is read from there and kept as an opaque value: the
+    /// element is what the expression was, and a rule that needs the structure inside
+    /// it has nothing to read either way
+    fn erasedJsxElement(self: *Parser) !?ir.NodeIndex {
+        if (self.pos == 0 or self.tokens.len == 0) return null;
+        const previous = self.tokens[self.pos - 1];
+        const gap_end: usize = if (self.pos < self.tokens.len) self.tokens[self.pos].start else self.source.len;
+        var start: usize = @min(previous.end, gap_end);
+        var end = gap_end;
+        while (start < end and std.ascii.isWhitespace(self.source[start])) start += 1;
+        while (end > start and std.ascii.isWhitespace(self.source[end - 1])) end -= 1;
+        // nothing was erased unless the gap opens a tag, which is the byte `skipJsx`
+        // proved a tag when it consumed it
+        if (end <= start or self.source[start] != '<') return null;
+
+        var line = previous.line;
+        for (self.source[previous.end..start]) |byte| {
+            if (byte == '\n') line += 1;
+        }
+
+        const node = try self.module.add(.literal, .{ .start = @intCast(start), .end = @intCast(end), .line = line });
+        self.module.nodes.items[node].operator = self.source[start..end];
+        return node;
+    }
+
     /// the nodes a `<...>` type-argument list stands for, which no node wraps: the
     /// list is the callee's own `typeArguments`, and the tree drops it whole
     fn typeArgumentNodes(self: *Parser, open: usize, limit: usize) i32 {
@@ -2988,6 +3021,24 @@ const Parser = struct {
     fn typeParameterNodesAt(self: *Parser, open: usize) i32 {
         const close = self.matchingAngle(open) orelse return 0;
         return self.typeParameterNodes(open, close + 1);
+    }
+
+    /// consume the `<...>` type-parameter list at the cursor, recording the nodes it
+    /// stands for
+    ///
+    /// `skipType` cannot do this: a type extent has no idea the `>` closed a
+    /// parameter list, so it runs on through the parameter list and the body that
+    /// follow. a class member written `find<T>(key: string): T | undefined` then
+    /// keeps no `(` for the member's own test, reads the return annotation and the
+    /// body as a type, and leaves every member after it unknown
+    fn skipTypeParameterList(self: *Parser, owner: ir.NodeIndex) void {
+        const open = self.pos;
+        const close = self.matchingAngle(open) orelse {
+            self.skipType(.brace_starts_object);
+            return;
+        };
+        self.module.addDescendants(owner, self.typeParameterNodesAt(open));
+        self.pos = close + 1;
     }
 
     /// the nodes an `implements` clause stands for: the `HeritageClause` over one
@@ -3498,6 +3549,18 @@ test "a malformed escape reads as its own characters rather than aborting the wa
 
 fn isModifier(text: []const u8) bool {
     return contains(&member_modifiers, text);
+}
+
+/// whether a token ends an expression without opening one. the lexer drops a JSX
+/// element from the token stream, so an expression that was nothing but the element
+/// leaves the cursor on the token after it, and one of these is what that token is,
+/// while anything that can still open an expression means nothing was erased
+fn endsErasedExpression(token: Token) bool {
+    if (token.kind != .punct or token.text.len != 1) return false;
+    return switch (token.text[0]) {
+        ';', ',', ')', ']', '}', ':' => true,
+        else => false,
+    };
 }
 
 /// which member modifiers are nodes of their own: `get` and `set` are the accessor kinds
@@ -4143,38 +4206,140 @@ test "parse models a generic arrow function" {
     try testing.expect(module.coveredEnd() == source.len - 1);
 }
 
+test "parse reads a default type parameter as a generic arrow" {
+    const a = testing.allocator;
+    const source =
+        \\const identity = <T = unknown>(value: T): T => value;
+        \\const declared = <Value = string>(): Value[] => [];
+        \\const after = 1;
+        \\
+    ;
+    var module = try parse(a, source);
+    defer module.deinit();
+
+    // the `=` used to end the `<...>` search, so the list fell through to the type
+    // assertion path and every declaration after it read as a cast operand
+    try testing.expectEqual(@as(usize, 0), module.unknownCount());
+
+    var arrows: usize = 0;
+    var declarations: usize = 0;
+    var walker = module.iterator();
+    while (walker.next()) |index| {
+        switch (module.kindOf(index)) {
+            .arrow => arrows += 1,
+            .variable_decl => declarations += 1,
+            else => {},
+        }
+    }
+    try testing.expectEqual(@as(usize, 2), arrows);
+    try testing.expectEqual(@as(usize, 3), declarations);
+    try testing.expect(module.coveredEnd() == source.len - 1);
+}
+
+test "a class member's type parameter list stops at its own closer" {
+    const a = testing.allocator;
+    const source =
+        \\class Retrier {
+        \\  protected firstOf<T>(candidates: readonly T[]): T {
+        \\    return candidates[0];
+        \\  }
+        \\  protected clearAlarm(): Promise<void> {
+        \\    return Promise.resolve();
+        \\  }
+        \\}
+        \\
+    ;
+    var module = try parse(a, source);
+    defer module.deinit();
+
+    // the type extent that skipped the `<T>` ran through the parameter list and the
+    // body and stopped on the next member's return annotation, so the member after
+    // the generic one began on a `:` no member name could take
+    try testing.expectEqual(@as(usize, 0), module.unknownCount());
+
+    var methods: usize = 0;
+    var blocks: usize = 0;
+    var walker = module.iterator();
+    while (walker.next()) |index| {
+        switch (module.kindOf(index)) {
+            .function_decl => methods += 1,
+            .block => blocks += 1,
+            else => {},
+        }
+    }
+    try testing.expectEqual(@as(usize, 2), methods);
+    try testing.expectEqual(@as(usize, 2), blocks);
+}
+
+test "parse reads an erased jsx element as the expression it was" {
+    const a = testing.allocator;
+    const source =
+        \\const Decoration = (): unknown => <hr />;
+        \\const Wrapper = (): unknown => <Panel.Content />;
+        \\const guarded = (flagged: boolean): unknown => flagged && <Panel />;
+        \\
+    ;
+    var module = try parse(a, source);
+    defer module.deinit();
+
+    // the tag leaves no token, so the body arrived as the `;` after it and every
+    // arrow in this file read as a syntax error
+    try testing.expectEqual(@as(usize, 0), module.unknownCount());
+
+    var erased: usize = 0;
+    var arrows: usize = 0;
+    var walker = module.iterator();
+    while (walker.next()) |index| {
+        switch (module.kindOf(index)) {
+            .arrow => arrows += 1,
+            .literal => if (module.textOf(index).len > 0 and module.textOf(index)[0] == '<') {
+                erased += 1;
+            },
+            else => {},
+        }
+    }
+    try testing.expectEqual(@as(usize, 3), arrows);
+    try testing.expectEqual(@as(usize, 3), erased);
+}
+
+/// the committed fixtures, every one of which the front-end has to parse whole: a
+/// gap leaves a file that still lints, it just stops reporting there
+const corpus_roots = [_][]const u8{ corpus.root, "tests/hygiene-corpus" };
+
 test "parse survives every committed corpus file" {
     const a = testing.allocator;
     const io = std.testing.io;
-    var directory = try std.Io.Dir.cwd().openDir(io, "tests/lint-corpus", .{ .iterate = true });
-    defer directory.close(io);
 
     var checked: usize = 0;
-    var iterator = directory.iterate();
-    while (try iterator.next(io)) |entry| {
-        if (entry.kind != .file) continue;
-        if (!std.mem.endsWith(u8, entry.name, ".ts")) continue;
+    for (corpus_roots) |root| {
+        var directory = try std.Io.Dir.cwd().openDir(io, root, .{ .iterate = true });
+        defer directory.close(io);
 
-        const source = try directory.readFileAlloc(io, entry.name, a, .limited(1 << 18));
-        defer a.free(source);
+        var walker = try directory.walk(a);
+        defer walker.deinit();
+        while (try walker.next(io)) |entry| {
+            if (entry.kind != .file) continue;
+            if (!isSourceFile(entry.basename)) continue;
 
-        var module = parse(a, source) catch |err| {
-            std.debug.print("{s}: parse failed: {s}\n", .{ entry.name, @errorName(err) });
-            return err;
-        };
-        defer module.deinit();
+            const source = try directory.readFileAlloc(io, entry.path, a, .limited(1 << 18));
+            defer a.free(source);
 
-        if (module.unknownCount() > 0) {
-            std.debug.print("{s}: {d} unknown node(s)\n", .{ entry.name, module.unknownCount() });
-            var walker = module.iterator();
-            while (walker.next()) |index| {
+            var module = parse(a, source) catch |err| {
+                std.debug.print("{s}/{s}: parse failed: {s}\n", .{ root, entry.path, @errorName(err) });
+                return err;
+            };
+            defer module.deinit();
+
+            // a rule that needs the tree skips every finding under an unknown node, so
+            // one of them is a file that lints clean on the rules that read tokens alone
+            var gaps = module.iterator();
+            while (gaps.next()) |index| {
                 if (module.kindOf(index) != .unknown) continue;
-                std.debug.print("  line {d}: {s}\n", .{ module.spanOf(index).line, module.textOf(index) });
-                break;
+                std.debug.print("{s}/{s}:{d}: unknown node '{s}'\n", .{ root, entry.path, module.spanOf(index).line, module.textOf(index) });
+                return error.TestUnexpectedResult;
             }
+            checked += 1;
         }
-        try testing.expectEqual(@as(usize, 0), module.unknownCount());
-        checked += 1;
     }
     try testing.expect(checked > 100);
 }
