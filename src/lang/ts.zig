@@ -1012,7 +1012,8 @@ const type_continuation_words = [_][]const u8{
 /// place, and a reader has to be able to tell a delta that counts dropped nodes from
 /// one that takes back a node the tree added
 /// a member access's name. `a.b` is a `PropertyAccessExpression` over the receiver and
-/// an `Identifier`, and the tree keeps the name as the member's own `name`
+/// an `Identifier`, and the tree keeps the name as the member's own `name`. a private
+/// one, `a.#b`, is a `PrivateIdentifier` and one node like any other name
 const member_name_node: i32 = 1;
 
 /// the `QuestionDotToken` a `?.` stands for. no token rule may see it, so the tree
@@ -1142,6 +1143,24 @@ const class_member_node: i32 = 1;
 const class_member_name_node: i32 = 1;
 const optional_member_token_node: i32 = 1;
 
+/// the `!` of a definite assignment assertion, `private client!: Client`: an
+/// `ExclamationToken` beside the member's name, which the tree drops
+const definite_assignment_token_node: i32 = 1;
+
+/// a decorator: the `Decorator` node typescript keeps in the decorated node's
+/// `modifiers`, over the expression the tree hangs off the node that owns it as a child
+const decorator_node: i32 = 1;
+
+/// a static block: the `Block` a `ClassStaticBlockDeclaration` holds. the tree stands in
+/// for the declaration with the block it builds, and the statements inside are the code
+/// under it
+const static_block_body_node: i32 = 1;
+
+/// an index signature: the `IndexSignatureDeclaration`, the `Parameter` inside its
+/// brackets and the `Identifier` that parameter is named by, none of which the tree
+/// builds. the signature's own annotation is counted with every other type extent
+const index_signature_nodes: i32 = 3;
+
 /// where a declaration is written, which decides what its node stands in for:
 /// typescript wraps a declaration *statement* in a `VariableStatement` over a
 /// `VariableDeclarationList`, while a `for` header holds the declaration list
@@ -1238,19 +1257,39 @@ const Parser = struct {
 
         if (token.isPunct("{")) return self.parseBlock();
         if (token.isPunct("@")) {
-            // a decorator is not modelled: consume it whole so the code after it
-            // is still parsed, and mark the file unsupported
-            const from = self.begin();
-            self.module.unsupported += 1;
-            self.pos += 1;
-            if (!self.atEnd()) _ = try self.parsePostfix();
-            return self.addNode(.unknown, from);
+            // a decorator decorates the declaration that follows it, and typescript keeps
+            // it inside that declaration's own `modifiers`. the expressions are read
+            // before the declaration they decorate exists, so they are left unparented
+            // and adopted by the statement this returns
+            const decorator_from = self.module.nodes.items.len;
+            while (!self.atEnd() and self.atPunct("@")) {
+                self.pos += 1;
+                _ = try self.parsePostfix();
+            }
+            const decorator_to = self.module.nodes.items.len;
+            const decorated = try self.parseStatement();
+            self.adoptDecorators(decorated, decorator_from, decorator_to);
+            return decorated;
         }
 
         if (token.kind == .word) {
             if (statement_handlers.get(token.text)) |handler| return handler(self);
         }
         return self.parseExpressionStatement();
+    }
+
+    /// hang the expressions a decorator run left unparented off the declaration they
+    /// decorate, which is where typescript keeps them: inside the `Decorator` node of
+    /// that declaration's `modifiers`. every node the run created except the expression
+    /// itself is already a child of it, so an unparented one is one decorator's
+    fn adoptDecorators(self: *Parser, owner: ir.NodeIndex, from: usize, to: usize) void {
+        var index = from;
+        while (index < to) : (index += 1) {
+            const expression: ir.NodeIndex = @intCast(index);
+            if (self.module.parentOf(expression) != null) continue;
+            self.module.appendChild(owner, expression);
+            self.module.addDescendants(owner, decorator_node);
+        }
     }
 
     fn parseExpressionStatement(self: *Parser) !ir.NodeIndex {
@@ -1785,7 +1824,21 @@ const Parser = struct {
         if (self.atWord("implements")) {
             self.pos += 1;
             const heritage_from = self.pos;
-            self.skipType(.brace_starts_body);
+            // the clause is a comma separated list of type references, and a type extent
+            // stops at the `,` between two of them: `class K implements A, B {}` ended the
+            // class where `B` began and lost the body with no unknown node to show for it
+            while (!self.atEnd() and !self.atPunct("{")) {
+                if (self.atPunct(",")) {
+                    self.pos += 1;
+                    continue;
+                }
+                const before = self.pos;
+                self.skipType(.brace_starts_body);
+                // a token the extent refuses to start a type with is not a member of the
+                // clause either, so the class ends here and the statement that follows
+                // reports the token that did it
+                if (self.pos == before) break;
+            }
             self.module.addDescendants(node, self.heritageNodes(heritage_from, self.pos));
         }
         if (self.atPunct("{")) try self.parseClassBody(node);
@@ -1801,6 +1854,16 @@ const Parser = struct {
                 continue;
             }
             const from = self.begin();
+            // a decorator is written before the modifiers it joins. the class is what its
+            // expression hangs off, because a field has no node of its own and a method's
+            // is built further down: the class's own count is the same either way, and
+            // the member's is a number no rule reads
+            while (!self.atEnd() and self.atPunct("@")) {
+                self.pos += 1;
+                const expression = try self.parsePostfix();
+                self.module.appendChild(parent, expression);
+                self.module.addDescendants(parent, decorator_node);
+            }
             // every modifier a member is written with is a node of its own, and `get`
             // and `set` are not modifiers at all
             while (!self.atEnd() and self.peek().?.kind == .word and isModifier(self.peek().?.text)) {
@@ -1814,16 +1877,52 @@ const Parser = struct {
 
             if (self.atEnd() or self.atPunct("}")) break;
 
+            // `static { ... }` initialises the class rather than declaring a member:
+            // typescript writes a `ClassStaticBlockDeclaration` over a `Block`, and the
+            // statements inside are code the rules have to reach
+            if (self.atPunct("{")) {
+                const block = try self.parseBlock();
+                self.module.appendChild(parent, block);
+                self.module.addDescendants(block, static_block_body_node);
+                continue;
+            }
+
             // the name the member is declared under. a computed one is a
             // `ComputedPropertyName` over the expression the tree keeps, a plain one an
             // `Identifier` the tree drops, and `constructor` is the one member
             // typescript declares with no name node at all
+            if (self.atPunct("[") and self.atIndexSignature()) {
+                // `[key: string]: T` declares a signature rather than a computed name:
+                // its bracket holds a parameter, which is a word followed by that
+                // parameter's own `:`
+                self.module.addDescendants(parent, index_signature_nodes);
+                self.pos += 1;
+                if (!self.atEnd()) self.pos += 1;
+                if (self.atPunct(":")) {
+                    self.pos += 1;
+                    self.skipTypeCounting(parent, .annotation_before_value);
+                }
+                if (self.atPunct("]")) self.pos += 1;
+                if (self.atPunct(":")) {
+                    self.pos += 1;
+                    self.skipTypeCounting(parent, .annotation_before_value);
+                }
+                if (self.atPunct(";")) self.pos += 1;
+                continue;
+            }
+
             if (self.atPunct("[")) {
                 self.module.addDescendants(parent, class_member_name_node);
                 self.pos += 1;
                 const computed = try self.parseExpression();
                 self.module.appendChild(parent, computed);
                 if (self.atPunct("]")) self.pos += 1;
+            } else if (self.atPunct("#")) {
+                // a private member is named `#` and the word after it, which typescript
+                // keeps as one `PrivateIdentifier`
+                self.module.addDescendants(parent, class_member_name_node);
+                self.pos += 1;
+                if (!self.atEnd() and (self.peek().?).kind == .word) self.pos += 1;
             } else if (self.peek().?.kind == .word or (self.peek().?).isLiteral()) {
                 if (!self.peek().?.isWord("constructor")) self.module.addDescendants(parent, class_member_name_node);
                 self.pos += 1;
@@ -1838,6 +1937,12 @@ const Parser = struct {
             if (self.atPunct("?")) {
                 self.module.addDescendants(parent, optional_member_token_node);
                 optional_member_start = @intCast(from);
+                self.pos += 1;
+            }
+            // `private client!: Client` declares a field whose value is assigned
+            // somewhere its declaration cannot see, and the `!` is a token of its own
+            if (self.atPunct("!")) {
+                self.module.addDescendants(parent, definite_assignment_token_node);
                 self.pos += 1;
             }
             if (self.atPunct("<")) self.skipTypeParameterList(parent);
@@ -1882,6 +1987,16 @@ const Parser = struct {
             if (self.atPunct(";")) self.pos += 1;
         }
         if (self.atPunct("}")) self.pos += 1;
+    }
+
+    /// whether the `[` under the cursor opens an index signature rather than a computed
+    /// member name. its bracket holds a parameter, so a word is followed by that
+    /// parameter's own `:`, which no computed name can be
+    fn atIndexSignature(self: *const Parser) bool {
+        const name = self.peekAt(1) orelse return false;
+        if (name.kind != .word) return false;
+        const annotation = self.peekAt(2) orelse return false;
+        return annotation.isPunct(":");
     }
 
     fn parseTypeDeclaration(self: *Parser) !ir.NodeIndex {
@@ -2286,13 +2401,17 @@ const Parser = struct {
                 const optional = token.isPunct("?.");
                 const from = if (self.pos > 0) self.pos - 1 else 0;
                 self.pos += 1;
+                // a private name is `#` and the word after it, which typescript keeps as
+                // one `PrivateIdentifier` where any other name is an `Identifier`
+                const name_from = self.pos;
+                if (self.atPunct("#")) self.pos += 1;
                 if (self.atEnd() or (self.peek().?).kind != .word) {
                     // a `?.` before a call or an index: typescript writes it as the
                     // call's or the access's own token, and the tree drops it here
                     orphan_question_dot += @intFromBool(optional);
                     continue;
                 }
-                const name = self.peek().?.text;
+                const name = if (name_from == self.pos) self.peek().?.text else self.source[self.tokens[name_from].start..self.peek().?.end];
                 self.pos += 1;
                 const member = try self.addNode(.member, from);
                 self.module.nodes.items[member].name = name;
@@ -2361,7 +2480,11 @@ const Parser = struct {
             // arguments are not part of the value. a heritage clause is a type
             // reference, so its `<` owns type arguments whatever follows them
             if (token.isPunct("<")) {
-                if (self.matchingAngle(self.pos)) |close_index| {
+                // a base's `<` cannot be a comparison, so the list is found by the reader
+                // that takes every token. the other one gave up on a template literal
+                // type, and the body became the right operand of its `>`
+                const close = if (self.in_heritage) self.matchingKnownAngle(self.pos) else self.matchingAngle(self.pos);
+                if (close) |close_index| {
                     const after = if (close_index + 1 < self.tokens.len) self.tokens[close_index + 1] else null;
                     const is_type_arguments = self.in_heritage or
                         (after != null and
@@ -2430,6 +2553,18 @@ const Parser = struct {
 
         if (token.isPunct("(")) {
             return self.parseParenOrArrow();
+        }
+
+        // a private name in expression position, which only `#count in object` writes:
+        // typescript keeps it as a `PrivateIdentifier` on its own
+        if (token.isPunct("#")) {
+            self.pos += 1;
+            if (self.atEnd() or (self.peek().?).kind != .word) return self.parseUnknown();
+            const node = try self.addNode(.identifier, from);
+            self.module.nodes.items[node].name = self.source[self.tokens[from].start..self.peek().?.end];
+            self.pos += 1;
+            self.closeNode(node, from);
+            return node;
         }
 
         if (token.isPunct("[")) {
@@ -2737,6 +2872,35 @@ const Parser = struct {
         return null;
     }
 
+    /// the `>` that closes the angle list opened at `open_index`, for the two positions
+    /// the parser has already decided a list opens: a declaration's own type-parameter
+    /// list, and a heritage clause's type arguments
+    ///
+    /// `matchingAngle` answers the other question, whether an `<` in expression position
+    /// opens a list at all, and it rejects every token a type argument cannot hold. a
+    /// constraint is any type at all, so a type-parameter list constrained with a template
+    /// literal type made it give up, and giving up cost the class its body twice over: the
+    /// parameter list ran on as a type and stopped at the next `=`, and the heritage's `<`
+    /// read as a comparison with the body as its right operand, which is a file that loses
+    /// its class and reports no unknown node
+    fn matchingKnownAngle(self: *const Parser, open_index: usize) ?usize {
+        var depth: usize = 0;
+        var index = open_index;
+        while (index < self.tokens.len) : (index += 1) {
+            const token = self.tokens[index];
+            if (token.kind != .punct) continue;
+            if (token.isPunct("<")) {
+                depth += 1;
+                continue;
+            }
+            const closes = angleClosers(token.text);
+            if (closes == 0) continue;
+            if (depth <= closes) return index;
+            depth -= closes;
+        }
+        return null;
+    }
+
     /// whether a `=>` follows a return-type annotation starting at `index`
     fn hasArrowAfter(self: *const Parser, index: usize) bool {
         var depth: usize = 0;
@@ -3033,8 +3197,11 @@ const Parser = struct {
     /// body as a type, and leaves every member after it unknown
     fn skipTypeParameterList(self: *Parser, owner: ir.NodeIndex) void {
         const open = self.pos;
-        const close = self.matchingAngle(open) orelse {
-            self.skipType(.brace_starts_object);
+        const close = self.matchingKnownAngle(open) orelse {
+            // nothing closes the list, so the source is malformed. the extent still has
+            // to stop before a body: an unterminated list read as a type swallows the
+            // block that follows and every statement after it
+            self.skipType(.brace_starts_body);
             return;
         };
         self.module.addDescendants(owner, self.typeParameterNodesAt(open));
@@ -4683,5 +4850,89 @@ fn expectCount(expression: []const u8, expected: u32) !void {
     if (actual != expected) {
         std.debug.print("count '{s}': want {d}, got {d}\n", .{ expression, expected, actual });
         return error.TestUnexpectedResult;
+    }
+}
+
+test "a class body ends at its own brace and keeps the statements after it" {
+    const a = testing.allocator;
+    // the corpus gate fails on an unknown node, which is a gap a rule then skips. a
+    // class header that overruns produces none: the body becomes the right operand of a
+    // comparison or an extent, every member is lost, and the file still lints. so each
+    // shape here is written with a declaration after it that has to survive, and the
+    // class has to end on its own closing brace rather than somewhere past its members
+    const shapes = [_][]const u8{
+        // the constructs the body holds beyond a plain member
+        "class K { #count = 0 }",
+        "class K { #run() { return 1; } }",
+        "class K { static #c = 1 }",
+        "class K { readonly #a = 1; #b() { return this.#a; } }",
+        "class K { static #x = 1; static m(o: object) { return #x in o; } }",
+        "class K { @dec x = 1 }",
+        "class K { @dec readonly x?: T }",
+        "class K { @a() @b() m() {} }",
+        "class K { @dec() m(@inner() a: T) { } }",
+        "@sealed class K { }",
+        "@a @b.c @d() class K { }",
+        "@sealed export class K { }",
+        "class K { static { } }",
+        "class K { static { this.b = 2; } static #c = 3; }",
+        "class K { static { let a = 1; for (const b of c) { g(b); } } }",
+        "class K { [key: string]: unknown }",
+        "class K { readonly [key: string]: number }",
+        "class K { [k: string]: unknown; m() { } static { } #p = 1; }",
+        "class K { private client!: Client }",
+        "class K { x!: number = 1 }",
+        "class K { #z!: number }",
+
+        // the class header, where the extent that records it decides where the body ends
+        "class K implements I<{ a: string }> { m() {} }",
+        "class K implements A, B, C { m() {} }",
+        "class K extends A implements B, C<D>, E { m() {} }",
+        "class K<T> implements A<T>, B<Map<string, T>> { m() {} }",
+        "class K<T extends { a: string }> { m() {} }",
+        "class K<T = Map<string, number>> { m() {} }",
+        "class K<T extends `a`> { m() {} }",
+        "class K<T extends `a`> extends Base<T> { m() {} }",
+        "class K extends Base<`${string}`> { m() {} }",
+        "class K extends Base<A<B<`c`>>> { m() {} }",
+        "class K extends Base<{ -readonly [P in T]: V }> { m() {} }",
+        "class K extends (class { }) { m() {} }",
+
+        // the members a reader meets in a real class body
+        "class K { m<T extends Record<string, unknown>>(a: T) { return a; } }",
+        "class K { handler: (x: number) => void = () => {} }",
+        "class K { x: Array<{ a: string }> = []; }",
+        "class K { get [Symbol.toStringTag]() { return \"K\"; } }",
+        "class K { static async *[Symbol.asyncIterator]() { yield 1; } }",
+        "class K { constructor(private readonly n: number) {} }",
+        "class K { accessor x = 1; static accessor y = 2; }",
+        "class K { a = 1 b = 2 }",
+    };
+    for (shapes) |shape| {
+        const source = try std.fmt.allocPrint(a, "{s}\nconst canary = 1;\n", .{shape});
+        defer a.free(source);
+        var module = try parse(a, source);
+        defer module.deinit();
+
+        const declaration = module.firstChildOf(module.root) orelse {
+            std.debug.print("class body: '{s}' parsed to nothing\n", .{shape});
+            return error.TestUnexpectedResult;
+        };
+        if (!std.mem.endsWith(u8, module.textOf(declaration), "}")) {
+            std.debug.print("class body: '{s}' ended on '{s}'\n", .{ shape, module.textOf(declaration) });
+            return error.TestUnexpectedResult;
+        }
+        const after = module.lastChildOf(module.root) orelse {
+            std.debug.print("class body: '{s}' parsed to nothing\n", .{shape});
+            return error.TestUnexpectedResult;
+        };
+        if (module.kindOf(after) != .variable_decl) {
+            std.debug.print("class body: the declaration after '{s}' was lost\n", .{shape});
+            return error.TestUnexpectedResult;
+        }
+        if (module.unknownCount() != 0 or module.hasOrphanedNode()) {
+            std.debug.print("class body: '{s}' holds a node the front-end does not model\n", .{shape});
+            return error.TestUnexpectedResult;
+        }
     }
 }
