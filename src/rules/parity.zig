@@ -25,6 +25,11 @@ const sweep_roots = @import("build_options").sweep_roots;
 //
 // a pass prints nothing, which zig 0.17's `zig build test` requires: it reads any
 // stderr from the run as a failed command
+
+// per-file detail stops after this many differing files, the totals still count
+// every one, so a broken run reports its scale rather than its whole diff
+const printed_differences_cap = 20;
+
 const Totals = struct {
     files: usize = 0,
     with_findings: usize = 0,
@@ -95,7 +100,7 @@ fn sweepRoot(totals: *Totals, allocator: std.mem.Allocator, io: std.Io, cfg: *co
         if (reference.items.len != 0) totals.with_findings += 1;
         if (reference.items.len == candidate.findings.items.len and sameFindings(reference.items, candidate.findings.items)) continue;
         totals.differences += 1;
-        if (totals.differences > 20) continue;
+        if (totals.differences > printed_differences_cap) continue;
         std.debug.print("parity: {s}: token engine {d} finding(s), engine {d}\n", .{ entry.path, reference.items.len, candidate.findings.items.len });
         for (reference.items) |finding| {
             std.debug.print("  token  line {d} [{s}] {s} ({s})\n", .{ finding.line, finding.layer, finding.message, @tagName(finding.severity) });
