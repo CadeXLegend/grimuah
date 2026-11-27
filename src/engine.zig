@@ -2288,26 +2288,13 @@ test "a file the front-end half modelled reports what the rules can see" {
         .layers = .{ .cosmetic = false, .structural = false, .resilience = true, .behavioural = true },
     };
 
+    // the unlinked shape this test was written for no longer comes out of the front-end: a
+    // statement level decorator used to leave the name inside `@sealed` a node no link from
+    // the root reached, and `src/lang/ts.zig` now adopts that run into the declaration it
+    // decorates. the walk's tail stays pinned by construction in `src/ir.zig`'s "the walk
+    // covers a node no chain from the root reaches", so what is left here is the half a
+    // parse can still produce, and the array leaves room for the next one
     const cases = [_]struct { source: []const u8, orphaned: bool, finding_count: usize, throw_line: u32 }{
-        // a decorator is not modelled: `@sealed` is an unknown node, and the name inside it
-        // is a node no link from the root reaches, which is the shape `grimuah check`
-        // aborted over. `orphaned` is the tripwire: the day the front-end links that name
-        // this stops being the orphan case, and the walk's own invariant below is the part
-        // that holds either way
-        .{
-            .source =
-            \\@sealed
-            \\export class Service {
-            \\  run(): void {
-            \\    if (true) { throw new Error("unmodelled"); }
-            \\  }
-            \\}
-            \\
-            ,
-            .orphaned = true,
-            .finding_count = 1,
-            .throw_line = 4,
-        },
         // a `switch` body the front-end skips: every node of it is linked, so `unknownCount`
         // sees the whole shape and no walk comes back short
         .{
