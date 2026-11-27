@@ -2280,3 +2280,75 @@ test "the collapse trims both ends and counts a surrogate pair as two UTF-16 uni
     // units
     try testing.expectEqual("value".len + 1 + "\u{1f600}".len, collapsed.len);
 }
+
+test "a file the front-end half modelled reports what the rules can see" {
+    const a = testing.allocator;
+    const cfg = config.Config{
+        .surfaces = &.{},
+        .layers = .{ .cosmetic = false, .structural = false, .resilience = true, .behavioural = true },
+    };
+
+    const cases = [_]struct { source: []const u8, orphaned: bool, finding_count: usize, throw_line: u32 }{
+        // a decorator is not modelled: `@sealed` is an unknown node, and the name inside it
+        // is a node no link from the root reaches, which is the shape `grimuah check`
+        // aborted over. `orphaned` is the tripwire: the day the front-end links that name
+        // this stops being the orphan case, and the walk's own invariant below is the part
+        // that holds either way
+        .{
+            .source =
+            \\@sealed
+            \\export class Service {
+            \\  run(): void {
+            \\    if (true) { throw new Error("unmodelled"); }
+            \\  }
+            \\}
+            \\
+            ,
+            .orphaned = true,
+            .finding_count = 1,
+            .throw_line = 4,
+        },
+        // a `switch` body the front-end skips: every node of it is linked, so `unknownCount`
+        // sees the whole shape and no walk comes back short
+        .{
+            .source =
+            \\switch (kind) { let spare = 1; }
+            \\if (true) { throw new Error("unmodelled"); }
+            \\
+            ,
+            .orphaned = false,
+            .finding_count = 2,
+            .throw_line = 2,
+        },
+    };
+
+    for (cases) |case| {
+        var line: u32 = 1;
+        const lexed = try ts.tokenizeAll(a, case.source, &line);
+        defer a.free(lexed.tokens);
+        defer a.free(lexed.jsx_names);
+        var module = try ts.parseTokens(a, case.source, lexed.tokens);
+        defer module.deinit();
+        const walk = try module.walkOrder(a);
+        defer a.free(walk);
+
+        // the shape each case is here for, and the invariant that has to hold whatever the
+        // front-end does with it: every node of the module is walked, once
+        try testing.expect(module.unknownCount() > 0);
+        try testing.expectEqual(case.orphaned, module.hasOrphanedNode());
+        try testing.expectEqual(module.nodes.items.len, walk.len);
+
+        var contribution = Contribution{};
+        defer contribution.deinit(a);
+        try lintContent(a, a, &cfg, &contribution, "half-modelled.ts", case.source, &.{}, false, .owned);
+
+        // the throw is in the part of the file the front-end did model, and it is reported
+        // rather than the file being declined whole
+        try testing.expectEqual(case.finding_count, contribution.findings.items.len);
+        var thrown_at: ?u32 = null;
+        for (contribution.findings.items) |finding| {
+            if (std.mem.eql(u8, finding.message, rules.throw_stmt)) thrown_at = finding.line;
+        }
+        try testing.expectEqual(@as(?u32, case.throw_line), thrown_at);
+    }
+}
