@@ -14,7 +14,7 @@ pub fn checkThrow(context: *const root.Context) !void {
         if (!token.isWord("throw")) continue;
         if (tokens_mod.isMemberAccess(tokens, i)) continue;
         if (i + 1 < tokens.len and tokens[i + 1].isPunct(":")) continue;
-        try context.report(token.line, .behavioural, root.throw_stmt, .err);
+        try context.report(token.line, .behavioural, root.throw_stmt, context.rule.?.severity);
     }
 }
 
@@ -57,11 +57,11 @@ fn eachCatchClause(context: *const root.Context, which: CatchRule) !void {
         switch (which) {
             .bare => {
                 if (bound or body.len != 0) continue;
-                try context.report(token.line, .behavioural, root.bare_catch, .err);
+                try context.report(token.line, .behavioural, root.bare_catch, context.rule.?.severity);
             },
             .silent => {
                 if (handlesError(body)) continue;
-                try context.report(token.line, .behavioural, root.silent_catch, .warn);
+                try context.report(token.line, .behavioural, root.silent_catch, context.rule.?.severity);
             },
         }
     }
@@ -95,7 +95,7 @@ fn visitLoops(module: *const ir.Module, context: *const root.Context, index: ir.
     if (isLoop(module.kindOf(index))) {
         if (loopBody(module, index)) |body| {
             if (holdsAwait(module, body)) {
-                try context.report(module.spanOf(index).line, .behavioural, root.await_in_loop, .warn);
+                try context.report(module.spanOf(index).line, .behavioural, root.await_in_loop, context.rule.?.severity);
                 return;
             }
         }
