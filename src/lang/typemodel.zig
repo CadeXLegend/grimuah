@@ -28,7 +28,6 @@ pub const Extent = struct {
 /// as a body when the caller says a body may follow, and it stops at a `?` and a
 /// `:` because they end a type inside a parameter list. reading members needs
 /// the opposite, because a `?` and a `:` are the member's own punctuation
-
 /// where an annotation sits. a detector reports a different node per position,
 /// which is why the position travels with the annotation rather than being
 /// recomputed by every rule

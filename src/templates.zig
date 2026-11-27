@@ -36,7 +36,8 @@ fn getVar(key: []const u8, vars: TemplateVars) []const u8 {
 
 /// copy a directory tree from src_dir to dst_dir, applying template variable substitution
 /// on all text files (determined by extension)
-pub fn scaffoldDir(io: std.Io, 
+pub fn scaffoldDir(
+    io: std.Io,
     allocator: std.mem.Allocator,
     src_dir: []const u8,
     dst_dir: []const u8,
@@ -103,8 +104,8 @@ pub fn writeExecutableFile(io: std.Io, path: []const u8, content: []const u8) !v
 
 fn isTextFile(name: []const u8) bool {
     const text_extensions = [_][]const u8{
-        ".ts",   ".tsx",  ".js",   ".jsx",  ".json",
-        ".md",   ".html", ".css",  ".yml",  ".yaml",
+        ".ts",   ".tsx",  ".js",       ".jsx", ".json",
+        ".md",   ".html", ".css",      ".yml", ".yaml",
         ".toml", ".grit", "gitignore", ".env",
     };
     for (text_extensions) |ext| {

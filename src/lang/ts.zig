@@ -759,11 +759,11 @@ test "tokenize matches every operator at its longest form" {
     // the full operator set, each read on its own: a missed multi-byte match
     // splits into two tokens and an over-eager one swallows a following space
     const operators = [_][]const u8{
-        ">>>=", "===", "!==", "**=", "&&=", "||=", "??=", "...", ">>>", "==",  "!=",
-        "<=",   ">=",  "&&",  "||",  "??",  "?.",  "++",  "--",  "+=",  "-=",  "*=",
-        "/=",   "%=",  "<<=", ">>=", "**",  "=>",  "|=",  "&=",  "^=",  "<<",  ">>",
-        "(",    ")",   "{",   "}",   "[",   "]",   ";",   ",",   ":",   "?",   ".",
-        "=",    "+",   "-",   "*",   "/",   "%",   "<",   ">",   "!",   "~",   "&",
+        ">>>=", "===", "!==", "**=", "&&=", "||=", "??=", "...", ">>>", "==", "!=",
+        "<=",   ">=",  "&&",  "||",  "??",  "?.",  "++",  "--",  "+=",  "-=", "*=",
+        "/=",   "%=",  "<<=", ">>=", "**",  "=>",  "|=",  "&=",  "^=",  "<<", ">>",
+        "(",    ")",   "{",   "}",   "[",   "]",   ";",   ",",   ":",   "?",  ".",
+        "=",    "+",   "-",   "*",   "/",   "%",   "<",   ">",   "!",   "~",  "&",
         "|",    "^",   "@",   "#",
     };
     // each operator is read after an identifier, so `/` cannot be taken for the
@@ -898,7 +898,7 @@ const member_modifiers = [_][]const u8{
 /// scope pass reads the same set, so a keyword can never be mistaken for a
 /// reference to a binding of the same name
 pub const non_reference_words = [_][]const u8{
-    "true", "false", "null", "undefined", "this", "super", "typeof", "void", "delete", "await", "yield",
+    "true",      "false",   "null",  "undefined",  "this",   "super",    "typeof",    "void",       "delete",    "await",    "yield",
     "new",       "in",      "of",    "instanceof", "as",     "return",   "throw",     "if",         "else",      "for",      "while",
     "do",        "switch",  "case",  "default",    "break",  "continue", "try",       "catch",      "finally",   "function", "class",
     "const",     "let",     "var",   "import",     "export", "from",     "extends",   "implements", "interface", "type",     "enum",
@@ -1944,36 +1944,36 @@ const Parser = struct {
         return self.parseExpressionStatement();
     }
 
-const Handler = *const fn (*Parser) anyerror!ir.NodeIndex;
+    const Handler = *const fn (*Parser) anyerror!ir.NodeIndex;
 
-/// one handler per statement keyword. a dispatch table rather than a switch, so
-/// the set of statements the parser understands is readable in one place
-const statement_handlers = std.StaticStringMap(Handler).initComptime(.{
-    .{ "import", parseImport },
-    .{ "export", parseExport },
-    .{ "const", parseConst },
-    .{ "let", parseLet },
-    .{ "var", parseVar },
-    .{ "function", parseFunctionDeclaration },
-    .{ "class", parseClassDeclaration },
-    .{ "abstract", parseClassDeclaration },
-    .{ "if", parseIf },
-    .{ "for", parseFor },
-    .{ "while", parseWhile },
-    .{ "do", parseDoWhile },
-    .{ "switch", parseSwitch },
-    .{ "try", parseTry },
-    .{ "return", parseReturn },
-    .{ "throw", parseThrow },
-    .{ "break", parseBreakOrContinue },
-    .{ "continue", parseBreakOrContinue },
-    .{ "interface", parseTypeDeclaration },
-    .{ "type", parseTypeDeclaration },
-    .{ "enum", parseTypeDeclaration },
-    .{ "namespace", parseTypeDeclaration },
-    .{ "declare", parseTypeDeclaration },
-    .{ "async", parseAsyncDeclaration },
-});
+    /// one handler per statement keyword. a dispatch table rather than a switch, so
+    /// the set of statements the parser understands is readable in one place
+    const statement_handlers = std.StaticStringMap(Handler).initComptime(.{
+        .{ "import", parseImport },
+        .{ "export", parseExport },
+        .{ "const", parseConst },
+        .{ "let", parseLet },
+        .{ "var", parseVar },
+        .{ "function", parseFunctionDeclaration },
+        .{ "class", parseClassDeclaration },
+        .{ "abstract", parseClassDeclaration },
+        .{ "if", parseIf },
+        .{ "for", parseFor },
+        .{ "while", parseWhile },
+        .{ "do", parseDoWhile },
+        .{ "switch", parseSwitch },
+        .{ "try", parseTry },
+        .{ "return", parseReturn },
+        .{ "throw", parseThrow },
+        .{ "break", parseBreakOrContinue },
+        .{ "continue", parseBreakOrContinue },
+        .{ "interface", parseTypeDeclaration },
+        .{ "type", parseTypeDeclaration },
+        .{ "enum", parseTypeDeclaration },
+        .{ "namespace", parseTypeDeclaration },
+        .{ "declare", parseTypeDeclaration },
+        .{ "async", parseAsyncDeclaration },
+    });
 
     fn parseIf(self: *Parser) !ir.NodeIndex {
         const from = self.begin();

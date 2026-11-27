@@ -114,7 +114,7 @@ test "no preset surface lists an import the DAG already implies" {
     const allocator = testing.allocator;
 
     inline for (@typeInfo(Preset).@"enum".field_values) |value| {
-        const preset: Preset = @enumFromInt(value);
+        const preset: Preset = @fromBackingInt(@intCast(value));
         const parsed = try loadPreset(allocator, preset);
         defer parsed.deinit();
 

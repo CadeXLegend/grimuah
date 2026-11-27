@@ -23,7 +23,6 @@ const rules = @import("rules.zig");
 ///     declarations and stay silent
 ///   - findings carry their original severities. errors fail the check, warnings
 ///     do not, and a warnings-only project still prints nothing
-
 pub const Severity = enum { err, warn };
 
 pub const Finding = struct {
@@ -663,9 +662,9 @@ const type_terminators = StringSet{ .items = &.{
 
 /// keywords that can never appear inside a type, so they end it too
 const type_stop_keywords = StringSet{ .items = &.{
-    "const",  "let",   "var",    "return", "if",      "else",   "for",  "while", "do",
-    "switch", "case",  "throw",  "try",    "catch",   "finally", "new", "class", "function",
-    "import", "export", "await", "yield",  "break",   "continue", "enum", "interface", "namespace",
+    "const",  "let",    "var",   "return", "if",    "else",     "for",  "while",     "do",
+    "switch", "case",   "throw", "try",    "catch", "finally",  "new",  "class",     "function",
+    "import", "export", "await", "yield",  "break", "continue", "enum", "interface", "namespace",
 } };
 
 // ---------------------------------------------------------------------------
@@ -1046,11 +1045,11 @@ fn canEndExpression(text: []const u8) bool {
 
 /// longest match first, so `===` never becomes `==` + `=`
 const punctuation = [_][]const u8{
-    ">>>=", "===", "!==", "**=", "&&=", "||=", "??=", "...", ">>>", "==",  "!=",
-    "<=",   ">=",  "&&",  "||",  "??",  "?.",  "++",  "--",  "+=",  "-=",  "*=",
-    "/=",   "%=",  "<<=", ">>=", "**",  "=>",  "|=",  "&=",  "^=",  "<<",  ">>",
-    "(",    ")",   "{",   "}",   "[",   "]",   ";",   ",",   ":",   "?",   ".",
-    "=",    "+",   "-",   "*",   "/",   "%",   "<",   ">",   "!",   "~",   "&",
+    ">>>=", "===", "!==", "**=", "&&=", "||=", "??=", "...", ">>>", "==", "!=",
+    "<=",   ">=",  "&&",  "||",  "??",  "?.",  "++",  "--",  "+=",  "-=", "*=",
+    "/=",   "%=",  "<<=", ">>=", "**",  "=>",  "|=",  "&=",  "^=",  "<<", ">>",
+    "(",    ")",   "{",   "}",   "[",   "]",   ";",   ",",   ":",   "?",  ".",
+    "=",    "+",   "-",   "*",   "/",   "%",   "<",   ">",   "!",   "~",  "&",
     "|",    "^",   "@",   "#",
 };
 

@@ -13,7 +13,6 @@ const typemodel = @import("../lang/typemodel.zig");
 /// other members run in `src/prepass.zig`, which walks the project rather than a
 /// file and reports without a severity. a rule here reads `context.path` and the
 /// tree, and carries a severity like every other rule
-
 /// a function exported from a `.config.ts` file
 ///
 /// a config file sits at the lowest dagOrder of its surface, so an exported
@@ -762,11 +761,9 @@ test "a type an implementation module exports and another directory imports is r
         \\
         \\export type Account = { readonly id: string };
         \\
-
         },
         .{ .path = "src/services/billing.service.ts", .content =
         \\import { Account } from "../db/accounts.repo";
-
         \\export function charge(account: Account): string {
         \\  return account.id;
         \\}
@@ -795,12 +792,10 @@ test "the placement rule reads the directory the consumer sits in, and the name 
         \\
         \\export type Pending = { readonly id: string };
         \\
-
         },
         // the same directory: `src/db`, so this consumes nothing
         .{ .path = "src/db/rows.repo.ts", .content =
         \\import { Pending } from "./accounts.repo";
-
         \\export function rows(pending: Pending): string {
         \\  return pending.id;
         \\}
@@ -808,7 +803,6 @@ test "the placement rule reads the directory the consumer sits in, and the name 
         },
         .{ .path = "src/services/billing.service.ts", .content =
         \\import { Account } from "../db/accounts.repo";
-
         \\export function charge(account: Account): string {
         \\  return account.id;
         \\}
@@ -851,7 +845,6 @@ test "an enum, an unimported alias and a renamed import are all out of scope" {
         },
         .{ .path = "src/db/rows.repo.ts", .content =
         \\import { Local } from "./accounts.repo";
-
         \\export function rows(local: Local): string {
         \\  return local.id;
         \\}
@@ -860,7 +853,6 @@ test "an enum, an unimported alias and a renamed import are all out of scope" {
         .{ .path = "src/services/billing.service.ts", .content =
         \\import { Renamed as Chargeable } from "../db/accounts.repo";
         \\import { Reason } from "../../lib/reasons.repo";
-
         \\export function charge(chargeable: Chargeable, reason: Reason): string {
         \\  return chargeable.id + reason;
         \\}
@@ -899,7 +891,6 @@ test "a declaration module and a module with no behaviour kind export nothing th
         \\import { Account } from "../db/accounts.types";
         \\import { Account as Other } from "../db/accounts";
         \\import { Shared } from "../../lib/shared.repo";
-
         \\export function charge(account: Account, other: Other, shared: Shared): string {
         \\  return account.id + other.id + shared.id;
         \\}
@@ -1135,7 +1126,6 @@ test "an export another module names is silent, and one no other module names is
         },
         .{ .path = "src/services/billing.service.ts", .content =
         \\import { readBalance } from "../db/accounts.repo";
-
         \\function charge(): number {
         \\  return readBalance();
         \\}
