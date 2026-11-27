@@ -79,10 +79,10 @@ requires zig 0.17
 
 each platform ships two release builds
 
-- **`release-safe`**: optimised for speed with every safety check kept, so a bounds or overflow violation traps instead of reading undefined memory, this is the recommended one, ~858 kb on linux x86_64
-- **`release-small`**: optimised for size with the safety checks removed, so it is ~44% smaller and ~9% slower than `release-safe`, ~478 kb on linux x86_64
+- **`release-safe`**: optimised for speed with every safety check kept, so a bounds or overflow violation traps instead of reading undefined memory, this is the recommended one, ~924 kb on linux x86_64
+- **`release-small`**: optimised for size with the safety checks removed, so it is ~43% smaller and ~9% slower than `release-safe`, ~527 kb on linux x86_64
 
-both are stripped, so a shipped binary is under a megabyte against the ~6 mb an unstripped one carries
+both are stripped, so a shipped binary is under a megabyte against the ~6.7 mb an unstripped one carries
 
 a local `zig build` is a debug build, so it keeps its symbols and full panic stack traces
 
