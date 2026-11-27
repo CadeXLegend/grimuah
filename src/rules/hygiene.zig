@@ -16,7 +16,9 @@ const ts = @import("../lang/ts.zig");
 ///
 /// a rule here reads the tree, and three of them read the shared scope pass
 /// (`src/scope.zig`). the two flow rules are errors and the rest are warnings,
-/// the severity each carried in the ruleset this replaces
+/// the severity each carried in the ruleset this replaces. a report site below
+/// states no severity of its own: it reads the table entry the engine dispatched,
+/// so `src/rules.zig` is the only place a rule's severity is written down
 /// a component or an import referenced only inside JSX is a reference like any
 /// other: the lexer folds a whole element's tags into a skipped region, and
 /// records the element name it reads in `Lexed.jsx_names` instead, which the
@@ -34,7 +36,7 @@ pub fn checkUnusedImports(context: *const root.Context) !void {
         if (binding.kind != .import_binding) continue;
         if (table.referenced[i]) continue;
         if (isIntentionallyUnused(binding.name)) continue;
-        try context.report(binding.line, .hygiene, root.unused_import, .warn);
+        try context.report(binding.line, .hygiene, root.unused_import, context.rule.?.severity);
     }
 }
 
@@ -57,7 +59,7 @@ pub fn checkUnusedVariables(context: *const root.Context) !void {
             else => try std.fmt.allocPrint(context.allocator, root.unused_variable, .{binding.name}),
         };
         defer context.allocator.free(message);
-        try context.report(binding.line, .hygiene, message, .warn);
+        try context.report(binding.line, .hygiene, message, context.rule.?.severity);
     }
 }
 
@@ -88,7 +90,7 @@ pub fn checkUseConst(context: *const root.Context) !void {
 
         const seen = try reported.getOrPut(context.allocator, binding.declaration);
         if (seen.found_existing) continue;
-        try context.report(module.spanOf(binding.declaration).line, .hygiene, root.use_const, .warn);
+        try context.report(module.spanOf(binding.declaration).line, .hygiene, root.use_const, context.rule.?.severity);
     }
 }
 
@@ -105,7 +107,7 @@ pub fn checkConstantCondition(context: *const root.Context) !void {
         // `while (true)` is how a program writes a loop it intends to leave by
         // `break`, so biome leaves it alone. every other constant test is a bug
         if (module.kindOf(index) == .while_stmt and isLiteralTrue(module, context.tokens, index, condition)) continue;
-        try context.report(module.spanOf(condition).line, .hygiene, root.constant_condition, .err);
+        try context.report(module.spanOf(condition).line, .hygiene, root.constant_condition, context.rule.?.severity);
     }
 }
 
@@ -123,7 +125,7 @@ pub fn checkUnreachable(context: *const root.Context) !void {
         var child = module.firstChildOf(index);
         while (child) |current| : (child = module.nextSiblingOf(current)) {
             if (terminated) {
-                try context.report(module.spanOf(current).line, .hygiene, root.unreachable_code, .err);
+                try context.report(module.spanOf(current).line, .hygiene, root.unreachable_code, context.rule.?.severity);
                 break;
             }
             switch (module.kindOf(current)) {

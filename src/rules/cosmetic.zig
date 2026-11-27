@@ -24,7 +24,7 @@ pub fn checkLowercaseCopy(context: *const root.Context) !void {
     for (context.tokens) |token| {
         const copy = copyChunk(context.source, token) orelse continue;
         if (!isLowercaseCopy(copy)) continue;
-        try context.report(token.line, .cosmetic, root.lowercase_copy, .warn);
+        try context.report(token.line, .cosmetic, root.lowercase_copy, context.rule.?.severity);
     }
 }
 
@@ -78,7 +78,7 @@ pub fn checkEmDash(context: *const root.Context) !void {
         if (found + em_dash.len > source.len) break;
         if (!std.mem.eql(u8, source[found .. found + em_dash.len], em_dash)) continue;
 
-        try context.report(lineAt(source, found), .cosmetic, root.em_dash, .err);
+        try context.report(lineAt(source, found), .cosmetic, root.em_dash, context.rule.?.severity);
         pos = found + em_dash.len;
     }
 }
@@ -365,7 +365,7 @@ pub fn checkRepeatedInlineCopy(context: *const root.Context) !void {
             root.repeated_inline_copy
         else
             root.repeated_inline_copy_without_config;
-        try context.report(site.line, .cosmetic, message, .warn);
+        try context.report(site.line, .cosmetic, message, context.rule.?.severity);
     }
 }
 

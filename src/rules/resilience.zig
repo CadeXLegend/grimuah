@@ -18,7 +18,7 @@ pub fn checkNullLiteral(context: *const root.Context) !void {
     for (context.tokens) |token| {
         if (token.kind != .word) continue;
         if (!std.mem.eql(u8, token.text, "null")) continue;
-        try context.report(token.line, .resilience, root.null_literal, .err);
+        try context.report(token.line, .resilience, root.null_literal, context.rule.?.severity);
     }
 }
 
@@ -35,7 +35,7 @@ pub fn checkUndefinedLiteral(context: *const root.Context) !void {
     for (context.tokens) |token| {
         if (token.kind != .word) continue;
         if (!std.mem.eql(u8, token.text, "undefined")) continue;
-        try context.report(token.line, .resilience, root.undefined_literal, .err);
+        try context.report(token.line, .resilience, root.undefined_literal, context.rule.?.severity);
     }
 }
 
@@ -63,7 +63,7 @@ pub fn checkLetDeclaration(context: *const root.Context) !void {
     for (context.walk) |entry| {
         if (entry.kind != .variable_decl) continue;
         if (module.nodeOf(entry.index).decl_kind != .let) continue;
-        try context.report(module.spanOf(entry.index).line, .resilience, root.let_decl, .err);
+        try context.report(module.spanOf(entry.index).line, .resilience, root.let_decl, context.rule.?.severity);
     }
 }
 
@@ -73,7 +73,7 @@ pub fn checkSwitchStatement(context: *const root.Context) !void {
     const module = context.module orelse return;
     for (context.walk) |entry| {
         if (entry.kind != .switch_stmt) continue;
-        try context.report(module.spanOf(entry.index).line, .resilience, root.switch_stmt, .err);
+        try context.report(module.spanOf(entry.index).line, .resilience, root.switch_stmt, context.rule.?.severity);
     }
 }
 
@@ -88,7 +88,7 @@ pub fn checkImperativeFor(context: *const root.Context) !void {
         if (!std.mem.eql(u8, module.nodeOf(index).operator, ";")) continue;
         const body = module.lastChildOf(index) orelse continue;
         if (module.kindOf(body) != .block) continue;
-        try context.report(module.spanOf(index).line, .resilience, root.imperative_for, .err);
+        try context.report(module.spanOf(index).line, .resilience, root.imperative_for, context.rule.?.severity);
     }
 }
 
@@ -99,7 +99,7 @@ pub fn checkDoubleEquals(context: *const root.Context) !void {
     for (context.tokens) |token| {
         if (token.kind != .punct) continue;
         if (!std.mem.eql(u8, token.text, "==")) continue;
-        try context.report(token.line, .resilience, root.double_equals, .err);
+        try context.report(token.line, .resilience, root.double_equals, context.rule.?.severity);
     }
 }
 
@@ -114,7 +114,7 @@ pub fn checkAsAny(context: *const root.Context) !void {
         if (!token.isWord("as")) continue;
         if (tokens_mod.inImportClause(tokens, i)) continue;
         if (i + 1 >= tokens.len or !tokens[i + 1].isWord("any")) continue;
-        try context.report(token.line, .resilience, root.as_any, .err);
+        try context.report(token.line, .resilience, root.as_any, context.rule.?.severity);
     }
 }
 
@@ -127,7 +127,7 @@ pub fn checkChainedCast(context: *const root.Context) !void {
         if (!token.isWord("as")) continue;
         if (tokens_mod.inImportClause(tokens, i)) continue;
         if (tokens_mod.findAsEndingType(tokens, i + 1) == null) continue;
-        try context.report(token.line, .resilience, root.chained_cast, .err);
+        try context.report(token.line, .resilience, root.chained_cast, context.rule.?.severity);
     }
 }
 
@@ -143,7 +143,7 @@ pub fn checkReexport(context: *const root.Context) !void {
         if (i + 1 >= tokens.len) continue;
 
         if (tokens[i + 1].isPunct("*")) {
-            try context.report(token.line, .resilience, root.reexport, .err);
+            try context.report(token.line, .resilience, root.reexport, context.rule.?.severity);
             continue;
         }
         if (!tokens[i + 1].isPunct("{")) continue;
@@ -151,7 +151,7 @@ pub fn checkReexport(context: *const root.Context) !void {
         const close = tokens_mod.matchingBracket(tokens, i + 1) orelse continue;
         if (close + 1 >= tokens.len or !tokens[close + 1].isWord("from")) continue;
 
-        try context.report(token.line, .resilience, root.reexport, .err);
+        try context.report(token.line, .resilience, root.reexport, context.rule.?.severity);
     }
 }
 
@@ -173,7 +173,7 @@ pub fn checkAsConst(context: *const root.Context) !void {
         if (!tokens[obj_close + 1].isWord("as")) continue;
         if (!tokens[obj_close + 2].isWord("const")) continue;
 
-        try context.report(token.line, .resilience, root.as_const, .err);
+        try context.report(token.line, .resilience, root.as_const, context.rule.?.severity);
     }
 }
 
@@ -197,7 +197,7 @@ pub fn checkAnyType(context: *const root.Context) !void {
         if (tokens_mod.isMemberAccess(tokens, i)) continue;
         if (i > 0 and tokens[i - 1].isWord("as")) continue;
         if (i + 1 < tokens.len and tokens[i + 1].isPunct(":")) continue;
-        try context.report(token.line, .resilience, root.any_type, .err);
+        try context.report(token.line, .resilience, root.any_type, context.rule.?.severity);
     }
 }
 
@@ -222,7 +222,7 @@ pub fn checkBooleanFlagArgument(context: *const root.Context) !void {
             if (module.kindOf(current) != .literal) continue;
             const text = module.nodeOf(current).operator;
             if (!std.mem.eql(u8, text, "true") and !std.mem.eql(u8, text, "false")) continue;
-            try context.report(module.spanOf(current).line, .resilience, root.boolean_flag_argument, .warn);
+            try context.report(module.spanOf(current).line, .resilience, root.boolean_flag_argument, context.rule.?.severity);
         }
     }
 }
@@ -252,7 +252,7 @@ fn visitForOf(module: *const ir.Module, context: *const root.Context, index: ir.
         // a for..of appends its body last, after the declaration and the iterable
         if (module.lastChildOf(index)) |body| {
             if (holdsAccumulatorCall(module, body)) {
-                try context.report(module.spanOf(index).line, .resilience, root.for_of_accumulation, .err);
+                try context.report(module.spanOf(index).line, .resilience, root.for_of_accumulation, context.rule.?.severity);
                 return;
             }
         }
@@ -383,7 +383,7 @@ const dispatch_branch_minimum = 3;
 fn report(context: *const root.Context, line: u32, count: usize) !void {
     const message = try std.fmt.allocPrint(context.allocator, root.if_chain_dispatch, .{count});
     defer context.allocator.free(message);
-    try context.report(line, .resilience, message, .warn);
+    try context.report(line, .resilience, message, context.rule.?.severity);
 }
 
 /// the subject an `if` statement tests, when that statement is one branch of a
@@ -466,7 +466,7 @@ pub fn checkUnboundedCollectionRead(context: *const root.Context) !void {
         if (!holds(query, "select", false)) continue;
         if (holds(query, "limit", true)) continue;
 
-        try context.report(module.spanOf(chainStartOf(module, entry.index)).line, .resilience, root.unbounded_collection_read, .warn);
+        try context.report(module.spanOf(chainStartOf(module, entry.index)).line, .resilience, root.unbounded_collection_read, context.rule.?.severity);
     }
 }
 
@@ -580,7 +580,7 @@ pub fn checkLiteralUnionEnum(context: *const root.Context) !void {
         defer context.allocator.free(message);
         // the detector reports the type node's own start, which for each of these
         // positions is the type rather than the declaration that carries it
-        try context.report(context.tokens[annotation.type_start].line, .resilience, message, .warn);
+        try context.report(context.tokens[annotation.type_start].line, .resilience, message, context.rule.?.severity);
     }
 }
 
@@ -605,6 +605,10 @@ pub fn checkOptionalProperties(context: *const root.Context) !void {
         if (!annotation.optional) continue;
         // the detector reports the property signature's own start, which is the
         // member rather than its annotation
+        // the table declares this rule an error and this site has emitted a warning
+        // since the rule landed, so the two disagree: routing this through
+        // `context.rule.?` would turn every optional property into a failing check,
+        // which is a change no corpus records. the pair waits on a decision
         try context.report(context.tokens[annotation.report_start].line, .resilience, root.optional_property, .warn);
     }
 }
@@ -627,6 +631,9 @@ pub fn checkOptionalParameters(context: *const root.Context) !void {
         if (!annotation.optional) continue;
         // the detector reports the parameter's own start rather than its
         // annotation's, so a leading `...` or `readonly` is included
+        // the table declares this rule an error and this site has emitted a warning
+        // since the rule landed, the same disagreement `checkOptionalProperties`
+        // carries
         try context.report(context.tokens[annotation.report_start].line, .resilience, root.optional_parameter, .warn);
     }
 }
@@ -643,7 +650,7 @@ pub fn checkOptionalMethods(context: *const root.Context) !void {
     defer table.deinit();
 
     for (table.optional_signatures) |report_token| {
-        try context.report(context.tokens[report_token].line, .resilience, root.optional_method, .err);
+        try context.report(context.tokens[report_token].line, .resilience, root.optional_method, context.rule.?.severity);
     }
 }
 
@@ -659,7 +666,7 @@ pub fn checkOptionalClassMembers(context: *const root.Context) !void {
     const module = context.module orelse return;
 
     for (module.optional_class_members.items) |member| {
-        try context.report(context.tokens[member.start].line, .resilience, root.optional_class_member, .err);
+        try context.report(context.tokens[member.start].line, .resilience, root.optional_class_member, context.rule.?.severity);
     }
 }
 
@@ -687,7 +694,7 @@ pub fn checkReadonlyCollectionSignatures(context: *const root.Context) !void {
             .alias_type, .variable_type => continue,
         };
         if (!typemodel.isMutableArrayType(context.tokens, annotation.type_start, annotation.type_end)) continue;
-        try context.report(context.tokens[report_token].line, .resilience, root.readonly_collection_signature, .warn);
+        try context.report(context.tokens[report_token].line, .resilience, root.readonly_collection_signature, context.rule.?.severity);
     }
 }
 
@@ -708,7 +715,7 @@ pub fn checkReadonlyTypeMembers(context: *const root.Context) !void {
         // on it also decides the position
         if (annotation.object != .type_literal) continue;
         if (annotation.readonly) continue;
-        try context.report(context.tokens[annotation.report_start].line, .resilience, root.readonly_type_member, .warn);
+        try context.report(context.tokens[annotation.report_start].line, .resilience, root.readonly_type_member, context.rule.?.severity);
     }
 }
 
@@ -752,7 +759,7 @@ fn checkScalarDeclaration(context: *const root.Context, module: *const ir.Module
     if (module.kindOf(wrapper) != .export_decl) return;
     if (!declaresScalarPromise(context, module, index)) return;
 
-    try context.report(module.spanOf(wrapper).line, .resilience, root.scalar_failure_return, .warn);
+    try context.report(module.spanOf(wrapper).line, .resilience, root.scalar_failure_return, context.rule.?.severity);
 }
 
 /// `export const f = async (): Promise<boolean> => ...`
@@ -777,7 +784,7 @@ fn checkScalarDeclarator(context: *const root.Context, module: *const ir.Module,
         if (!module.kindOf(initializer).isCallable()) continue;
         if (!declaresScalarPromise(context, module, initializer)) continue;
 
-        try context.report(module.spanOf(current).line, .resilience, root.scalar_failure_return, .warn);
+        try context.report(module.spanOf(current).line, .resilience, root.scalar_failure_return, context.rule.?.severity);
     }
 }
 

@@ -57,7 +57,7 @@ fn reportDeclaredBehaviour(module: *const ir.Module, context: *const root.Contex
 }
 
 fn report(module: *const ir.Module, context: *const root.Context, index: ir.NodeIndex) !void {
-    try context.report(module.spanOf(index).line, .structural, root.config_behaviour, .warn);
+    try context.report(module.spanOf(index).line, .structural, root.config_behaviour, context.rule.?.severity);
 }
 
 /// an exported enum declared in an implementation module
@@ -95,7 +95,7 @@ pub fn checkEnumPlacement(context: *const root.Context) !void {
         // the detector reports the declaration's own start and a declaration's
         // modifiers are part of its node, so an `export` on a line of its own is
         // where the finding lands
-        try context.report(module.spanOf(current).line, .structural, root.enum_placement, .warn);
+        try context.report(module.spanOf(current).line, .structural, root.enum_placement, context.rule.?.severity);
     }
 }
 
@@ -417,7 +417,7 @@ pub fn checkRedundantAllowedImport(context: *const root.Context) !void {
             target.dagOrder,
         });
         defer context.allocator.free(message);
-        try context.report(SURFACE_FINDING_LINE, .structural, message, .warn);
+        try context.report(SURFACE_FINDING_LINE, .structural, message, context.rule.?.severity);
     }
 }
 
@@ -480,7 +480,7 @@ pub fn checkStaleExemption(context: *const root.Context) !void {
                 exempt_path,
             });
             defer context.allocator.free(message);
-            try context.report(RUN_FINDING_LINE, .structural, message, .warn);
+            try context.report(RUN_FINDING_LINE, .structural, message, context.rule.?.severity);
         }
     }
 }
