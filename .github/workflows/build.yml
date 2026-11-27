@@ -22,14 +22,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # the matrix floor and `minimum_zig_version` are the same claim written in
+      # two files, so they are compared before either is trusted and before the
+      # toolchain is fetched
+      - name: zig version floor matches the matrix
+        run: bash .husky/check-zig-floor.sh
+
       - uses: mlugg/setup-zig@v2
         with:
           version: ${{ matrix.zig }}
 
-      # `rule-docs.sh` rewrites the counts it derives from `src/rules.zig`, which
-      # is how the hook keeps RULES.md and README.md in step. in CI a rewrite is
-      # the failure: a contributor whose docs drifted gets a red build instead of
-      # a green one with the file quietly repaired
+      # `rule-docs.sh` rewrites the counts it derives from `src/rules.zig`,
+      # which is how the hook keeps RULES.md and README.md in step. in CI a
+      # rewrite is the failure: a contributor whose docs drifted gets a red
+      # build instead of a green one with the file quietly repaired
       - name: rule docs are current
         run: |
           bash ./rule-docs.sh
@@ -50,7 +56,10 @@ jobs:
       # the suite validates generated projects with jq and ends with the frozen
       # oracle, so a change that alters a corpus finding fails here
       - name: install jq
-        run: command -v jq || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends jq)
+        run: |
+          command -v jq ||
+            (sudo apt-get update -qq &&
+             sudo apt-get install -y -qq --no-install-recommends jq)
 
       - name: end to end
         run: bash test-e2e.sh
@@ -59,8 +68,9 @@ jobs:
         run: bash .husky/check-em-dash.sh
 
       # `src/templates/` is the exception to the zig-only rule, because those
-      # files are the typescript every scaffolded project is handed: the compiler
-      # reads them here rather than only in a project generated from them
+      # files are the typescript every scaffolded project is handed: the
+      # compiler reads them here rather than only in a project generated from
+      # them
       - uses: pnpm/action-setup@v4
         with:
           version: "11"
