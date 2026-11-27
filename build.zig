@@ -33,6 +33,8 @@ pub fn build(b: *std.Build) void {
     // in the repository deciding what the suite means
     const sweep_roots = b.option([]const u8, "sweep-roots", "extra roots the parser and rule differential sweeps walk over, colon separated") orelse "";
 
+    // only the test module reads it: the import sits inside test blocks, so the exe
+    // never names `build_options` and does not carry it
     const options = b.addOptions();
     options.addOption([]const u8, "sweep_roots", sweep_roots);
 
@@ -61,7 +63,6 @@ pub fn build(b: *std.Build) void {
     });
 
     addEmbeddedSkills(b, exe.root_module);
-    exe.root_module.addOptions("build_options", options);
 
     b.installArtifact(exe);
 
