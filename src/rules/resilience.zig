@@ -605,11 +605,7 @@ pub fn checkOptionalProperties(context: *const root.Context) !void {
         if (!annotation.optional) continue;
         // the detector reports the property signature's own start, which is the
         // member rather than its annotation
-        // the table declares this rule an error and this site has emitted a warning
-        // since the rule landed, so the two disagree: routing this through
-        // `context.rule.?` would turn every optional property into a failing check,
-        // which is a change no corpus records. the pair waits on a decision
-        try context.report(context.tokens[annotation.report_start].line, .resilience, root.optional_property, .warn);
+        try context.report(context.tokens[annotation.report_start].line, .resilience, root.optional_property, context.rule.?.severity);
     }
 }
 
@@ -631,10 +627,7 @@ pub fn checkOptionalParameters(context: *const root.Context) !void {
         if (!annotation.optional) continue;
         // the detector reports the parameter's own start rather than its
         // annotation's, so a leading `...` or `readonly` is included
-        // the table declares this rule an error and this site has emitted a warning
-        // since the rule landed, the same disagreement `checkOptionalProperties`
-        // carries
-        try context.report(context.tokens[annotation.report_start].line, .resilience, root.optional_parameter, .warn);
+        try context.report(context.tokens[annotation.report_start].line, .resilience, root.optional_parameter, context.rule.?.severity);
     }
 }
 

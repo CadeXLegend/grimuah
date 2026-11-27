@@ -133,8 +133,8 @@ The two absence rules are one idea in two halves: neither `null` nor `undefined`
 | Rule                           | Severity | What it enforces                                                                                    |
 | ------------------------------ | -------- | --------------------------------------------------------------------------------------------------- |
 | `literal-union-enum`           | warn     | a union of two or more string literals becomes a string enum                                        |
-| `optional-property`            | error    | an object type declares no optional property, default it at the boundary or model a discriminated union |
-| `optional-parameter`           | error    | no parameter is optional, give it a default value or model the absence as an `Outcome`               |
+| `optional-property`            | warn     | an object type declares no optional property, default it at the boundary or model a discriminated union |
+| `optional-parameter`           | warn     | no parameter is optional, give it a default value or model the absence as an `Outcome`               |
 | `optional-method`              | error    | no method is optional, make it required and implemented on every path                                |
 | `optional-class-member`        | error    | no class member is optional, initialise or implement it where the class is constructed               |
 | `readonly-collection-signature` | warn    | a parameter, return type, or property is `readonly T[]` or `ReadonlyArray<T>`                       |

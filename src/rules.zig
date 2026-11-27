@@ -1011,7 +1011,7 @@ pub const all = [_]Rule{
     .{
         .name = "optional-property",
         .layer = .resilience,
-        .severity = .err,
+        .severity = .warn,
         .message = optional_property,
         .syntax = .ir,
         .oracle = false,
@@ -1020,7 +1020,7 @@ pub const all = [_]Rule{
     .{
         .name = "optional-parameter",
         .layer = .resilience,
-        .severity = .err,
+        .severity = .warn,
         .message = optional_parameter,
         .syntax = .ir,
         .oracle = false,
