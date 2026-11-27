@@ -7,7 +7,6 @@ const Token = tokens_mod.Token;
 
 /// the complexity rules: how much a reader has to hold while reading one body,
 /// and how many paths a test has to cover
-
 /// the deepest a statement container may nest inside one function, method or
 /// class body
 const nesting_limit = 3;

@@ -11,7 +11,6 @@ const Token = tokens_mod.Token;
 /// the run already holds a config beside it, which `siblingConfigExists` finds. `earnsConfig`
 /// is the pair in the form the rules ask it, and `justifiesConfig` is the same verdict for a
 /// rule that reads the two facts off the file's own contribution rather than off its tokens
-
 /// how many entries a `.config.ts` has to hold before the file that would fill it earns
 /// having one
 ///

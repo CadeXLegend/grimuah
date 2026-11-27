@@ -7,7 +7,6 @@ const ts = @import("../lang/ts.zig");
 /// while it was the oracle, moved here
 /// unchanged: the native engine in `src/lint.zig` is the reference the parity
 /// test holds this engine to, so the helpers keep the same semantics
-
 pub const Token = ts.Token;
 
 /// the raw source slice of the literal site at `index`, spanning its delimiters, or null
@@ -262,7 +261,7 @@ pub const type_terminators = StringSet{ .items = &.{
 
 /// keywords that can never appear inside a type, so they end it too
 pub const type_stop_keywords = StringSet{ .items = &.{
-    "const",   "let",     "var",        "return", "if",        "else",   "for",       "while",     "do",
-    "switch",  "case",    "throw",      "try",    "catch",     "finally", "new",      "class",     "function",
-    "import",  "export",  "await",      "yield",  "break",     "continue", "enum",    "interface", "namespace",
+    "const",  "let",    "var",   "return", "if",    "else",     "for",  "while",     "do",
+    "switch", "case",   "throw", "try",    "catch", "finally",  "new",  "class",     "function",
+    "import", "export", "await", "yield",  "break", "continue", "enum", "interface", "namespace",
 } };

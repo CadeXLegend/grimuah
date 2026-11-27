@@ -12,7 +12,6 @@ const std = @import("std");
 /// every operand without a precedence table. rules that need real grouping
 /// (scope analysis, unreachable code) get it from statement nesting, which is
 /// exact.
-
 /// a half-open token index range, plus the 1-based line its first token is on
 pub const Span = struct {
     start: u32,
@@ -45,13 +44,13 @@ pub const none: NodeIndex = std.math.maxInt(NodeIndex);
 /// the keyword a binding was declared with
 pub const DeclKind = enum {
     @"const",
-    @"let",
+    let,
     @"var",
     unknown,
 
     pub fn fromKeyword(keyword: []const u8) DeclKind {
         if (std.mem.eql(u8, keyword, "const")) return .@"const";
-        if (std.mem.eql(u8, keyword, "let")) return .@"let";
+        if (std.mem.eql(u8, keyword, "let")) return .let;
         if (std.mem.eql(u8, keyword, "var")) return .@"var";
         return .unknown;
     }
@@ -558,7 +557,7 @@ test "spans merge to the smallest range covering both" {
 
 test "declaration kinds come from the keyword" {
     try testing.expectEqual(DeclKind.@"const", DeclKind.fromKeyword("const"));
-    try testing.expectEqual(DeclKind.@"let", DeclKind.fromKeyword("let"));
+    try testing.expectEqual(DeclKind.let, DeclKind.fromKeyword("let"));
     try testing.expectEqual(DeclKind.@"var", DeclKind.fromKeyword("var"));
     try testing.expectEqual(DeclKind.unknown, DeclKind.fromKeyword("function"));
 }

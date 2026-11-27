@@ -16,7 +16,6 @@ const ts = @import("lang/ts.zig");
 /// the analysis is file-level, not scope-level: a name used anywhere in the file
 /// keeps every binding of that name alive. shadowing can therefore only hide a
 /// finding, never invent one, which is the direction a lint gate has to fail in
-
 pub const BindingKind = enum {
     variable,
     function,
@@ -366,8 +365,8 @@ fn assigned(tokens: []const ts.Token, i: usize) bool {
     const next = tokens[i + 1];
     if (next.kind != .punct) return false;
     const assignment_operators = [_][]const u8{
-        "=",   "+=",  "-=",  "*=",  "/=",  "%=",   "**=",
-        "<<=", ">>=", ">>>=", "&=", "|=",  "^=",   "&&=",
+        "=",   "+=",  "-=",   "*=", "/=", "%=", "**=",
+        "<<=", ">>=", ">>>=", "&=", "|=", "^=", "&&=",
         "||=", "??=",
     };
     for (assignment_operators) |operator| {
@@ -630,7 +629,7 @@ test "a let counts its initialiser and every later assignment" {
     defer analyzed.deinit();
 
     const once = analyzed.indexOf("once");
-    try testing.expectEqual(ir.DeclKind.@"let", analyzed.binding("once").decl_kind);
+    try testing.expectEqual(ir.DeclKind.let, analyzed.binding("once").decl_kind);
     try testing.expect(analyzed.binding("once").initialised);
     try testing.expectEqual(@as(u32, 0), analyzed.table.assignment_counts[once].anywhere);
 

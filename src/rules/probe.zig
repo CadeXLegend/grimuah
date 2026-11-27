@@ -16,7 +16,6 @@ const root = @import("../rules.zig");
 ///
 /// it is compiled into the test binary only: the engine's own run is what
 /// production uses
-
 /// every configuration layer off but `layer`. `.hygiene` is not a
 /// configuration layer, and the hygiene rules need every layer off, so it
 /// returns the all-off configuration the engine then pairs with its own

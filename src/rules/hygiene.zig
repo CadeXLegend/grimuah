@@ -17,7 +17,6 @@ const ts = @import("../lang/ts.zig");
 /// a rule here reads the tree, and three of them read the shared scope pass
 /// (`src/scope.zig`). the two flow rules are errors and the rest are warnings,
 /// the severity each carried in the ruleset this replaces
-
 /// a component or an import referenced only inside JSX is a reference like any
 /// other: the lexer folds a whole element's tags into a skipped region, and
 /// records the element name it reads in `Lexed.jsx_names` instead, which the
@@ -76,7 +75,7 @@ pub fn checkUseConst(context: *const root.Context) !void {
 
     for (table.bindings, 0..) |binding, i| {
         if (binding.kind != .variable) continue;
-        if (binding.decl_kind != .@"let") continue;
+        if (binding.decl_kind != .let) continue;
         if (binding.declaration == ir.none) continue;
         if (binding.exported) continue;
 
