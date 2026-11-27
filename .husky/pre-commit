@@ -10,6 +10,8 @@
 bash ./rule-docs.sh
 git add -- RULES.md README.md
 
+zig fmt --check build.zig src
+
 zig build
 zig build test
 bash test-e2e.sh
