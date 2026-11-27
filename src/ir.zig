@@ -399,6 +399,9 @@ pub const Module = struct {
     }
 
     /// depth-first pre-order, root first
+    ///
+    /// it reaches only what the links reach. a node a front-end built and never linked
+    /// is no part of this order, which is why `walkOrder` appends those at its tail
     pub fn iterator(self: *const Module) Iterator {
         return .{ .module = self, .current = self.root };
     }
@@ -409,14 +412,45 @@ pub const Module = struct {
     /// reads this array instead (measured: 20ns per node walked, 7 walks per file
     /// across the rules and the scope pass). the order is exactly `iterator()`'s
     /// and the length is exactly the node count, so a caller can index it
+    ///
+    /// every node of the module appears exactly once, linked or not. a node no chain
+    /// from the root reaches is one a front-end added and never linked, which is what
+    /// `parseUnknown` leaves behind at a call site that drops the index it returns; it
+    /// goes at the tail in index order. a rule then reads the whole file instead of a
+    /// tree with a silent hole in it, and the file's findings are what the modelled
+    /// part of it supports
+    ///
+    /// the tail is what a real project took down: `@sealed export class Service` left
+    /// the decorator's name unlinked, the walk came back one node short, and the assert
+    /// below aborted `grimuah check` over a file it had mostly parsed
     pub fn walkOrder(self: *const Module, allocator: std.mem.Allocator) ![]WalkEntry {
         const entries = try allocator.alloc(WalkEntry, self.nodes.items.len);
+        errdefer allocator.free(entries);
 
         var count: usize = 0;
         var walker = self.iterator();
         while (walker.next()) |index| : (count += 1) {
             entries[count] = .{ .index = index, .kind = self.kindOf(index) };
         }
+
+        if (count != entries.len) {
+            // the reached set is built from the walk that just ran rather than from the
+            // parent links, because those two can disagree and the walk is the authority
+            // on what a caller could already read
+            const reached = try allocator.alloc(bool, entries.len);
+            defer allocator.free(reached);
+            @memset(reached, false);
+            for (entries[0..count]) |entry| reached[entry.index] = true;
+            for (self.nodes.items, 0..) |node, index| {
+                if (reached[index]) continue;
+                entries[count] = .{ .index = @intCast(index), .kind = node.kind };
+                count += 1;
+            }
+        }
+
+        // no node missing, and none counted twice. `hasOrphanedNode` is the separate
+        // question a front-end's own gate asks: whether the tail this just filled had
+        // anything in it at all
         std.debug.assert(count == entries.len);
         return entries;
     }
@@ -424,9 +458,14 @@ pub const Module = struct {
     /// whether any node is unreachable from the root, which is what `parseUnknown`
     /// leaves behind: it adds a node without appending it to a parent
     ///
-    /// `unknownCount` follows the same links from the same root, so it reports zero
-    /// for exactly the shape the assert above takes down. a corpus that asserts only
-    /// the unknown count passes with the defect reinstated
+    /// `walkOrder` now carries such a node at its tail, so this is not the walk's
+    /// invariant but the front-end's: a parse of the corpus that answers true has a
+    /// construct it modelled badly, which is a defect to fix at the site and not one
+    /// to report to a user
+    ///
+    /// `unknownCount` follows the same links from the same root, so it answers zero for
+    /// exactly the shape this one sees: a corpus that asserts only the unknown count
+    /// passes while the front-end leaves a node behind
     pub fn hasOrphanedNode(self: *const Module) bool {
         var count: usize = 0;
         var walker = self.iterator();
@@ -740,4 +779,36 @@ test "the delta list stays in lockstep with the node list" {
     const walk = try module.walkOrder(testing.allocator);
     defer testing.allocator.free(walk);
     try testing.expectEqual(module.nodes.items.len, walk.len);
+}
+
+test "the walk covers a node no chain from the root reaches" {
+    var module = try Module.init(testing.allocator, "sealed");
+    defer module.deinit();
+
+    const statement = try module.add(.expression_stmt, .{ .start = 0, .end = 6, .line = 1 });
+    const unsupported_node = try module.add(.unknown, .{ .start = 0, .end = 6, .line = 1 });
+    module.appendChild(module.root, statement);
+    module.appendChild(statement, unsupported_node);
+    // the name a front-end built and never linked, which is the node `@sealed` left
+    // behind: it took `walkOrder`'s assert down over the whole file
+    const unlinked = try module.add(.identifier, .{ .start = 1, .end = 6, .line = 1 });
+    try testing.expect(module.hasOrphanedNode());
+
+    const walk = try module.walkOrder(testing.allocator);
+    defer testing.allocator.free(walk);
+
+    // the linked nodes keep walk order and the unlinked one goes at the tail with its
+    // kind beside it, so a rule that reads every node of a kind reads it too
+    try testing.expectEqual(@as(usize, 4), walk.len);
+    try testing.expectEqual(module.root, walk[0].index);
+    try testing.expectEqual(statement, walk[1].index);
+    try testing.expectEqual(unsupported_node, walk[2].index);
+    try testing.expectEqual(unlinked, walk[3].index);
+    try testing.expectEqual(Kind.identifier, walk[3].kind);
+
+    // and once only, which is the other half of what the assert inside `walkOrder` says:
+    // a node walked twice leaves the length right while another one goes missing
+    for (walk, 0..) |entry, position| {
+        for (walk[0..position]) |earlier| try testing.expect(earlier.index != entry.index);
+    }
 }
