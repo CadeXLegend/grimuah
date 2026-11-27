@@ -4853,6 +4853,47 @@ fn expectCount(expression: []const u8, expected: u32) !void {
     }
 }
 
+test "a private name is one node in the name position and in a chain" {
+    const a = testing.allocator;
+    const source =
+        \\export class Counter {
+        \\  #count = 0;
+        \\
+        \\  read(other: Counter): number {
+        \\    return this.#count + other.#count;
+        \\  }
+        \\
+        \\  holds(key: object): boolean {
+        \\    return #count in key;
+        \\  }
+        \\}
+        \\
+    ;
+    var module = try parse(a, source);
+    defer module.deinit();
+    try testing.expectEqual(@as(usize, 0), module.unknownCount());
+
+    // `this.#count` is one member access named `#count`, and the name is not the end of
+    // the chain: reading the `#` as the end of it left the name to be parsed as the
+    // statement after the expression, which is a shape no unknown count sees
+    var named: usize = 0;
+    var operator_named: usize = 0;
+    var walker = module.iterator();
+    while (walker.next()) |index| {
+        switch (module.kindOf(index)) {
+            .member => if (std.mem.eql(u8, module.nodeOf(index).name, "#count")) {
+                named += 1;
+            },
+            .identifier => if (std.mem.eql(u8, module.nodeOf(index).name, "#count")) {
+                operator_named += 1;
+            },
+            else => {},
+        }
+    }
+    try testing.expectEqual(@as(usize, 2), named);
+    try testing.expectEqual(@as(usize, 1), operator_named);
+}
+
 test "a class body ends at its own brace and keeps the statements after it" {
     const a = testing.allocator;
     // the corpus gate fails on an unknown node, which is a gap a rule then skips. a
