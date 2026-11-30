@@ -26,7 +26,13 @@ Do not use it to scaffold the project (that is the setup skill), to write the co
 
 6. Place shared code by the shallowest common ancestor rule. A type two sibling surfaces need moves up, never down: a type used by `services` and `components` belongs in `lib` or in an existing shallow surface both may import. A type one surface owns lives in that surface's `<name>.types.ts` and inherits the surface's `dagOrder`, so a deeper surface cannot reach it. Moving a type upward is a deliberate act of sharing.
 
-7. Place the innate members inside the owning surface, never in a central tree. `<name>.types.ts` holds its contracts, `<name>.config.ts` holds its constants and enums, `<name>.spec.ts` holds its tests, `<name>.regex-patterns.ts` holds its documented patterns. A config earns its file rather than assuming one: the rules that name a `.config.ts` as the destination count the entries the file would hand it, and fewer than four is a second file to open for constants the module already declares, so a constant or two and a small enum stay where they are. A config the surface already holds takes them either way. A `config/`, `types/` or `models/` directory under `src/` is flagged by name. An innate member inherits its surface's `dagOrder` and may not import from a deeper surface, because that would drag implementation detail into a contract.
+7. Place the innate members inside the owning surface, never in a central tree. Place contracts in `<name>.types.ts`, tests in `<name>.spec.ts`, and documented patterns in `<name>.regex-patterns.ts`.
+
+   Config constants and named runtime vocabularies use the owning `<name>.config.ts` once that file earns its place. `constant-object-placement` warns only at the existing `config_weight >= 4` threshold or when the matching sibling config exists. For example, `afk.service.ts` pairs with `afk.service.config.ts`, not a neighbor's config. Otherwise, keep a small vocabulary beside its consumer. Use a const object with `as const`, with optional `Object.freeze` for shallow runtime immutability. The object remains at runtime, while `as const` and types erase.
+
+   Keep type-only literal unions in type contracts without a runtime object.
+
+   A `config/`, `types/` or `models/` directory under `src/` is flagged by name. An innate member inherits its surface's `dagOrder` and may not import from a deeper surface, because that would drag implementation detail into a contract.
 
 8. Keep every surface real. The singleton rule reports any surface holding one file or fewer, and an empty surface directory is reported the same way. When a surface only ever holds one file, either merge it into the surface that consumes it, lift the file up, or drop the surface from the config. Leaving a directory the config no longer names is the worst option: files there are outside every surface.
 
@@ -37,6 +43,8 @@ Do not use it to scaffold the project (that is the setup skill), to write the co
 11. Let the graph stay acyclic. Two files that import each other are an error, because module initialisation order would decide what each one sees. When a cycle appears, lift the shared symbols to the shallower of the two files, or invert one direction with a callback.
 
 ## Pitfalls
+- Moving an executable `enum` or `const enum` into a config does not make it valid. `enum-declaration` rejects both.
+- `enum-placement`, `as-const`, and `literal-union-enum` are DEPRECATED NO-OP compatibility IDs. Their toggles and exemptions cannot disable `constant-object-placement` or `enum-declaration`.
 - `allowedImports` granting a lower `dagOrder` target is dead configuration and is reported as `redundant-allowed-import`. Only same-level grants and shallow-to-deep grants belong in the list.
 - `depth` is bookkeeping. Nothing is refused for a wrong `depth`, while a wrong `dagOrder` changes what the import firewall allows, so fix the logical field when a boundary is wrong.
 - Changing `dagOrder` is a renumbering, not an edit of one number: the values must stay sequential from 0 with no duplicates, so moving a surface to the front shifts every surface after it.

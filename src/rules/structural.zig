@@ -2,10 +2,8 @@ const std = @import("std");
 const root = @import("../rules.zig");
 const config = @import("../config.zig");
 const ir = @import("../ir.zig");
-const ts = @import("../lang/ts.zig");
 const naming = @import("naming.zig");
 const config_weight = @import("config_weight.zig");
-const typemodel = @import("../lang/typemodel.zig");
 
 /// the rules about what a file of a given name is allowed to be
 ///
@@ -13,7 +11,6 @@ const typemodel = @import("../lang/typemodel.zig");
 /// other members run in `src/prepass.zig`, which walks the project rather than a
 /// file and reports without a severity. a rule here reads `context.path` and the
 /// tree, and carries a severity like every other rule
-
 /// a function exported from a `.config.ts` file
 ///
 /// a config file sits at the lowest dagOrder of its surface, so an exported
@@ -61,82 +58,20 @@ fn report(module: *const ir.Module, context: *const root.Context, index: ir.Node
     try context.report(module.spanOf(index).line, .structural, root.config_behaviour, .warn);
 }
 
-/// an exported enum declared in an implementation module
-///
-/// an enum is a configuration constant, and grimuah gives configuration its own
-/// innate member so a surface's dag order is declared rather than inherited from
-/// whichever module happened to declare the vocabulary. when the enum lives in
-/// the repository or the service that raises it, every consumer imports an
-/// implementation module to read a constant, and the module that owns the
-/// behaviour ends up owning the vocabulary too
-///
-/// the file scope is the detector's own: the module has to be an implementation
-/// module, so a `.config.ts` is where the enum belongs rather than where it
-/// violates anything, and a module at the top of the tree is the shared root
-/// library or an entry point
-///
-/// only a top-level `export enum` counts. a nested one is not read, and for the
-/// same reason the detector's top-level statement walk leaves it: `declare
-/// module { ... }` parses as one node with no children
-///
-/// the destination is a `.config.ts`, so the rule stays quiet until the file's own
-/// vocabulary earns one: a config built to hold three entries is indirection around
-/// three constants a reader would find faster where they are used, and the row is
-/// work made for nobody. a config the surface already holds is the destination
-/// whatever the file weighs, because that case creates nothing
-pub fn checkEnumPlacement(context: *const root.Context) !void {
-    if (!isEnumPlacementModule(context.path)) return;
-    if (!config_weight.earnsConfig(context.tokens, context.source, context.paths, context.path)) return;
+/// Compatibility ID only. Runtime vocabularies use named const objects.
+pub fn checkEnumPlacement(_: *const root.Context) !void {}
+
+/// Move exported literal vocabularies only when the destination earns a file.
+pub fn checkConstantObjectPlacement(context: *const root.Context) !void {
+    if (!naming.isImplementationModule(naming.fileNameOf(context.path)) or naming.isRootModule(context.path)) return;
+    if (!config_weight.earnsConfig(context.tokens, context.source, context.module, context.paths, context.path)) return;
     const module = context.module orelse return;
-
-    var child = module.firstChildOf(module.root);
-    while (child) |current| : (child = module.nextSiblingOf(current)) {
-        if (module.kindOf(current) != .export_decl) continue;
-        if (!exportedDeclaresEnum(module, context.tokens, current)) continue;
-        // the detector reports the declaration's own start and a declaration's
-        // modifiers are part of its node, so an `export` on a line of its own is
-        // where the finding lands
-        try context.report(module.spanOf(current).line, .structural, root.enum_placement, .warn);
+    var objects = config_weight.ConstantObjects{ .module = module, .tokens = context.tokens, .source = context.source };
+    while (objects.next()) |object| {
+        const exported = module.parentOf(object.declaration) orelse continue;
+        if (module.kindOf(exported) != .export_decl) continue;
+        try context.report(module.spanOf(exported).line, .structural, root.constant_object_placement, .warn);
     }
-}
-
-/// whether the module is named for a behaviour kind rather than for a declaration,
-/// and is not the tree's own top level. a module at the top of the tree is the shared
-/// root library or an entry point, and its enums belong to it
-fn isEnumPlacementModule(path: []const u8) bool {
-    return naming.isImplementationModule(naming.fileNameOf(path)) and !naming.isRootModule(path);
-}
-
-/// whether an exported statement declares an enum. the front-end models
-/// `interface`, `type`, `enum`, `namespace` and `declare` as one node kind whose
-/// children are empty, so the keyword is read off the declaration's own leading
-/// words: `export enum X { ... }` and `export declare enum X { ... }` both carry
-/// `enum` before the name, and `export type Enum = ...` carries the capitalised
-/// name instead
-///
-/// the child's kind is deliberately not tested. `export const enum X { ... }` is
-/// a legal enum declaration and the front-end models it as a const declaration,
-/// because `const` is the word its statement dispatch reads first, so the
-/// leading words are `const`, `enum`, `X` and the keyword is still there. every
-/// other declaration kind leads with its own keyword, and `enum` is reserved and
-/// cannot be the name, so the scan is what decides
-fn exportedDeclaresEnum(module: *const ir.Module, tokens: []const ts.Token, statement: ir.NodeIndex) bool {
-    var child = module.firstChildOf(statement);
-    while (child) |current| : (child = module.nextSiblingOf(current)) {
-        const from = typemodel.tokenAtOrAfter(tokens, module.spanOf(current).start);
-        if (leadsWithEnum(tokens, from)) return true;
-    }
-    return false;
-}
-
-/// whether the words a declaration leads with include `enum`. the scan stops at
-/// the first token that is not a word, which is the name's end, the `=` of an
-/// alias or the `{` of a body
-fn leadsWithEnum(tokens: []const ts.Token, from: usize) bool {
-    for (typemodel.leadingWords(tokens, from)) |word| {
-        if (word.isWord("enum")) return true;
-    }
-    return false;
 }
 
 /// one file's import cycle, from the graph the merge built
@@ -240,7 +175,7 @@ test "the same file under another name is left alone" {
     try probe.expect(.structural, "probe.ts", source, &.{});
 }
 
-test "an exported enum in an implementation module is reported, and the excluded declarations are not" {
+test "enum declarations retain export metadata but emit no placement recommendations" {
     const source =
         \\export enum AccountFailureReason {
         \\  NotFound = "not-found",
@@ -297,10 +232,6 @@ test "an exported enum in an implementation module is reported, and the excluded
     defer allocator.free(const_reason);
 
     try probe.expect(.structural, "src/db/accounts.repo.ts", source, &.{
-        "1: This enum is a configuration constant declared in an implementation module. Move it to the surface's .config.ts file.",
-        "15: This enum is a configuration constant declared in an implementation module. Move it to the surface's .config.ts file.",
-        "25: This enum is a configuration constant declared in an implementation module. Move it to the surface's .config.ts file.",
-        "36: This enum is a configuration constant declared in an implementation module. Move it to the surface's .config.ts file.",
         failure_reason,
         failure_code,
         declared_reason,
@@ -309,83 +240,102 @@ test "an exported enum in an implementation module is reported, and the excluded
     });
 }
 
-/// the enum rule's message as `path:line: message`, built from the table's own string so a
-/// wording change is one edit, which is the shape `unconsumedRow` takes too
-fn enumPlacementRow(allocator: std.mem.Allocator, path: []const u8, line: u32) ![]const u8 {
-    return std.fmt.allocPrint(allocator, "{s}:{d}: {s}", .{ path, line, root.enum_placement });
-}
-
-test "a file whose vocabulary is too small to fill a config keeps its enum inline" {
-    const path = "src/db/accounts.repo.ts";
-    // the export rule reads the file's name and reports the declarations nothing else names,
-    // which is what tells the enum rule's silence from a file the run never read
-    const allocator = std.testing.allocator;
-    const unconsumed_reason = try unconsumedRow(allocator, path, 1, "Reason");
-    defer allocator.free(unconsumed_reason);
-    const unconsumed_heading = try unconsumedRow(allocator, path, 6, "heading");
-    defer allocator.free(unconsumed_heading);
-    const unconsumed_footer = try unconsumedRow(allocator, path, 7, "footer");
-    defer allocator.free(unconsumed_footer);
-    const placement = try enumPlacementRow(allocator, path, 1);
-    defer allocator.free(placement);
-
-    // three entries: an enum of two members and the sentence beside it. a config built to hold
-    // them is one indirection around three constants a reader finds faster where they stand,
-    // which is the case the rule stays quiet about
-    try probe.expectProject(.structural, &.{
-        .{ .path = path, .content =
-        \\export enum Reason {
-        \\  NotFound = "not-found",
-        \\  Gone = "gone",
-        \\}
-        \\
-        \\export const heading = "Nothing is playing.";
-        \\
-        },
-    }, &.{ unconsumed_reason, unconsumed_heading });
-
-    // one more literal is the fourth entry, and the fourth is where a config is worth the file
-    // it costs
-    try probe.expectProject(.structural, &.{
-        .{ .path = path, .content =
-        \\export enum Reason {
-        \\  NotFound = "not-found",
-        \\  Gone = "gone",
-        \\}
-        \\
-        \\export const heading = "Nothing is playing.";
-        \\export const footer = "Nothing else.";
-        \\
-        },
-    }, &.{ placement, unconsumed_reason, unconsumed_heading, unconsumed_footer });
-}
-
-test "a config the surface already holds is the destination whatever the file weighs" {
-    // the same three entries, and the config stands beside the file rather than being created
-    // for it, which is the half of the gate that keeps the rule about placement rather than
-    // about size. the config is empty on purpose: what the gate reads is the sibling's
-    // existence, not what the sibling declares
+test "constant object placement starts at four entries or an existing sibling config" {
     const path = "src/db/accounts.repo.ts";
     const allocator = std.testing.allocator;
-    const placement = try enumPlacementRow(allocator, path, 1);
+    const unused = try unconsumedRow(allocator, path, 1, "Status");
+    defer allocator.free(unused);
+    const placement = try std.fmt.allocPrint(allocator, "{s}:1: {s}", .{ path, root.constant_object_placement });
     defer allocator.free(placement);
-    const unconsumed_reason = try unconsumedRow(allocator, path, 1, "Reason");
-    defer allocator.free(unconsumed_reason);
-    const unconsumed_heading = try unconsumedRow(allocator, path, 6, "heading");
-    defer allocator.free(unconsumed_heading);
-
+    const small = "export const Status = { Active: 'active', Count: 2, Enabled: true } as const;";
+    const large = "export const Status = { Active: 'active', Count: 2, Enabled: true, Off: false } as const;";
+    const frozen = "export const Status = Object.freeze({ Active: 'active', Count: 2, Enabled: true, Off: false } as const);";
+    try probe.expectProject(.structural, &.{.{ .path = path, .content = small }}, &.{unused});
+    try probe.expectProject(.structural, &.{.{ .path = path, .content = large }}, &.{ placement, unused });
+    try probe.expectProject(.structural, &.{.{ .path = path, .content = small ++ "\nconst heading = 'heading';" }}, &.{ placement, unused });
+    try probe.expectProject(.structural, &.{.{ .path = path, .content = frozen }}, &.{ placement, unused });
+    try probe.expectProject(.structural, &.{.{ .path = path, .content = "export const Status = Object.freeze({ Active: 'active', Count: 2, Enabled: true, Off: false });" }}, &.{ placement, unused });
+    try probe.expectProject(.structural, &.{.{ .path = path, .content = "export const Status = Object.freeze({ Active: 'active', Count: 2, Enabled: true });" }}, &.{unused});
     try probe.expectProject(.structural, &.{
-        .{ .path = path, .content =
-        \\export enum Reason {
-        \\  NotFound = "not-found",
-        \\  Gone = "gone",
-        \\}
-        \\
-        \\export const heading = "Nothing is playing.";
-        \\
-        },
+        .{ .path = path, .content = small },
         .{ .path = "src/db/accounts.repo.config.ts", .content = "" },
-    }, &.{ placement, unconsumed_reason, unconsumed_heading });
+    }, &.{ placement, unused });
+    try probe.expectProject(.structural, &.{
+        .{ .path = path, .content = "export const Status = Object.freeze({ Active: 'active' });" },
+        .{ .path = "src/db/accounts.repo.config.ts", .content = "" },
+    }, &.{ placement, unused });
+    try probe.expectProject(.structural, &.{
+        .{ .path = path, .content = small },
+        .{ .path = "src/db/other.repo.config.ts", .content = "" },
+    }, &.{unused});
+}
+
+test "const binding discovery places typed and later declarators" {
+    const allocator = std.testing.allocator;
+    const path = "src/services/status.service.ts";
+    const Case = struct { source: []const u8, expected: usize, sibling: bool = false };
+    for ([_]Case{
+        .{ .source = "export const n = 0, V = {A:'a',B:'b',C:'c',D:'d'} as const;", .expected = 1 },
+        .{ .source = "export const V = {A:1,B:true} as const, W = Object.freeze({C:2,D:false});", .expected = 2 },
+        .{ .source = "export const V: {readonly A:'a'} = {A:'a'} as const;", .expected = 1, .sibling = true },
+        .{ .source = "export const V: Readonly<{A:'a'}> = Object.freeze({A:'a'} as const);", .expected = 1, .sibling = true },
+        .{ .source = "export const V: Readonly<{A:'a'}> = Object.freeze({A:'a'});", .expected = 1, .sibling = true },
+        .{ .source = "export const n = 0, V: Readonly<{A:'a',B:2,C:true}> = Object.freeze({A:'a',B:2,C:true}); export type V = typeof V[keyof typeof V];", .expected = 0 },
+        .{ .source = "export const V = pick(), W = {A:pick('a')} as const;", .expected = 0, .sibling = true },
+        .{ .source = "export const {V} = {V:{A:'a'}} as const;", .expected = 0, .sibling = true },
+        .{ .source = "export const [V] = [{A:'a'}] as const;", .expected = 0, .sibling = true },
+        .{ .source = "export type V = {readonly A:'a'}; export declare const W: {readonly A:'a'};", .expected = 0, .sibling = true },
+        .{ .source = "export const f = (V = {A:'a'} as const) => V;", .expected = 0, .sibling = true },
+        .{ .source = "export function f() { const n = 0, V = {A:'a'} as const; }", .expected = 0, .sibling = true },
+    }) |case| {
+        const sources = [_]@import("../engine.zig").Source{
+            .{ .path = path, .content = case.source },
+            .{ .path = "src/services/status.service.config.ts", .content = "" },
+        };
+        const rows = try probe.projectRows(allocator, .structural, sources[0..if (case.sibling) 2 else 1]);
+        defer {
+            for (rows) |row| allocator.free(row);
+            allocator.free(rows);
+        }
+        var count: usize = 0;
+        for (rows) |row| {
+            if (std.mem.endsWith(u8, row, root.constant_object_placement)) count += 1;
+        }
+        try std.testing.expectEqual(case.expected, count);
+    }
+}
+
+test "constant object placement excludes non-vocabularies and non-module exports" {
+    const source =
+        \\const Local = { A: 'a', B: 'b', C: 'c', D: 'd' } as const;
+        \\export const Dynamic = { A: pick('a'), B: 'b', C: 'c', D: 'd' } as const;
+        \\export const Nested = { A: { B: 'b' }, C: 'c', D: 'd', E: 'e' } as const;
+        \\export const Spread = { ...Local, A: 'a' } as const;
+        \\export const Plain = { A: 'a', B: 'b', C: 'c', D: 'd' };
+        \\export const Factory = () => ({ A: 'a', B: 'b', C: 'c', D: 'd' } as const);
+        \\namespace N { export const Inner = { A: 'a', B: 'b', C: 'c', D: 'd' } as const; }
+        \\declare module 'remote' { export const Ambient = { A: 'a' } as const; }
+        \\// export const Comment = { A: 'a', B: 'b', C: 'c', D: 'd' } as const;
+        \\const text = "export const Fake = { A: 'a' } as const;";
+        \\
+    ;
+    const allocator = std.testing.allocator;
+    const names = [_][]const u8{ "Dynamic", "Nested", "Spread", "Plain", "Factory" };
+    var expected: [names.len][]const u8 = undefined;
+    defer for (expected) |row| allocator.free(row);
+    for (names, 0..) |name, i| expected[i] = try unconsumedLine(allocator, @intCast(i + 2), name);
+    try probe.expect(.structural, "src/db/accounts.repo.ts", source, &expected);
+}
+
+test "constant object placement excludes root and declaration modules" {
+    const allocator = std.testing.allocator;
+    const source = "export const Status = { A: 'a', B: 'b', C: 'c', D: 'd' } as const;";
+    const unused = try unconsumedLine(allocator, 1, "Status");
+    defer allocator.free(unused);
+    for ([_][]const u8{ "accounts.repo.ts", "lib/accounts.repo.ts", "src/db/accounts.config.ts", "src/db/accounts.types.ts" }) |path| {
+        try probe.expect(.structural, path, source, &.{unused});
+    }
+    try probe.expect(.structural, "src/db/accounts.d.ts", source, &.{});
 }
 
 /// the line a whole-surface finding is anchored at. the entry is a fact about the
@@ -762,11 +712,9 @@ test "a type an implementation module exports and another directory imports is r
         \\
         \\export type Account = { readonly id: string };
         \\
-
         },
         .{ .path = "src/services/billing.service.ts", .content =
         \\import { Account } from "../db/accounts.repo";
-
         \\export function charge(account: Account): string {
         \\  return account.id;
         \\}
@@ -795,12 +743,10 @@ test "the placement rule reads the directory the consumer sits in, and the name 
         \\
         \\export type Pending = { readonly id: string };
         \\
-
         },
         // the same directory: `src/db`, so this consumes nothing
         .{ .path = "src/db/rows.repo.ts", .content =
         \\import { Pending } from "./accounts.repo";
-
         \\export function rows(pending: Pending): string {
         \\  return pending.id;
         \\}
@@ -808,7 +754,6 @@ test "the placement rule reads the directory the consumer sits in, and the name 
         },
         .{ .path = "src/services/billing.service.ts", .content =
         \\import { Account } from "../db/accounts.repo";
-
         \\export function charge(account: Account): string {
         \\  return account.id;
         \\}
@@ -851,7 +796,6 @@ test "an enum, an unimported alias and a renamed import are all out of scope" {
         },
         .{ .path = "src/db/rows.repo.ts", .content =
         \\import { Local } from "./accounts.repo";
-
         \\export function rows(local: Local): string {
         \\  return local.id;
         \\}
@@ -860,7 +804,6 @@ test "an enum, an unimported alias and a renamed import are all out of scope" {
         .{ .path = "src/services/billing.service.ts", .content =
         \\import { Renamed as Chargeable } from "../db/accounts.repo";
         \\import { Reason } from "../../lib/reasons.repo";
-
         \\export function charge(chargeable: Chargeable, reason: Reason): string {
         \\  return chargeable.id + reason;
         \\}
@@ -899,7 +842,6 @@ test "a declaration module and a module with no behaviour kind export nothing th
         \\import { Account } from "../db/accounts.types";
         \\import { Account as Other } from "../db/accounts";
         \\import { Shared } from "../../lib/shared.repo";
-
         \\export function charge(account: Account, other: Other, shared: Shared): string {
         \\  return account.id + other.id + shared.id;
         \\}
@@ -1135,7 +1077,6 @@ test "an export another module names is silent, and one no other module names is
         },
         .{ .path = "src/services/billing.service.ts", .content =
         \\import { readBalance } from "../db/accounts.repo";
-
         \\function charge(): number {
         \\  return readBalance();
         \\}

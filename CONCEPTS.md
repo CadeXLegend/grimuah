@@ -159,7 +159,7 @@ the type inherits the surface's dagOrder
 
 it cannot be imported by surfaces with a lower dagOrder
 
-**`.config.ts`**: config, constants, and enums
+**`.config.ts`**: config, constants, and named runtime vocabularies
 
 config lives next to its consumer
 
@@ -167,11 +167,25 @@ a config file follows the same import constraints as any other file in its surfa
 
 a config also has to earn its file, because three constants under one roof are still three constants
 
-the rules that name a config as the destination ask what the config would hold before they speak: an enum member is one entry, a string literal written outside an enum is one entry, a member's own value is part of the member rather than a second entry, and fewer than four entries is no config at all
+`constant-object-placement` uses the existing `config_weight` calculation, with a threshold of four
 
-a config the surface already holds is the one exception, because adding to that one creates nothing
+it warns about a named runtime vocabulary only at `config_weight >= 4` or when the matching sibling config already exists
 
-[RULES.md](RULES.md#structural) lists the three rules that read the count and [PHILOSOPHY.md](PHILOSOPHY.md#everything-must-justify-its-existence) covers the test behind it
+this is a file-level weight, not a minimum number of members in each object
+
+a sibling config matches the module's stem, so `afk.service.ts` pairs with `afk.service.config.ts`, not a neighbor's config
+
+below the threshold, without that sibling, a small vocabulary stays beside its consumer
+
+a runtime vocabulary uses a const object with `as const`, with optional `Object.freeze` for shallow runtime immutability
+
+the object remains at runtime, while `as const` and types erase
+
+a type-only literal union belongs in a type contract and needs no runtime object
+
+executable TypeScript `enum` and `const enum` declarations are errors under `enum-declaration`, regardless of placement
+
+[RULES.md](RULES.md#structural) lists the placement rule and [PHILOSOPHY.md](PHILOSOPHY.md#everything-must-justify-its-existence) explains the threshold
 
 **`.spec.ts`**: tests
 
@@ -371,11 +385,13 @@ these operate on the tokens of the source and on the tree the front-end builds f
 
 the resilience, behavioural, and hygiene layers are enforced here, along with the structural rules that read declarations
 
-switch statements, c-style for loops, let bindings, null literals, `as any` casts, chained casts, proxy re-exports, const-as-enum patterns, and loose equality are matched structurally
+the engine matches switch statements, c-style for loops, let bindings, null literals, `as any` casts, chained casts, proxy re-exports, executable TypeScript enum declarations, and loose equality
 
 throw statements, bare catches, and silent discards are matched the same way
 
-duplication, enum placement, import cycles, and unused-binding rules read the run rather than the file, and the engine builds the index they need once per run
+duplication, constant-object placement, import cycles, and unused-binding rules read the run rather than one file
+
+the engine builds their index once per run
 
 the engine is the binary, so there is nothing to install and nothing to configure
 

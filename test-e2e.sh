@@ -131,8 +131,69 @@ jq -e '.compilerOptions.rootDir == null' "$P1/tsconfig.json" >/dev/null && ok "t
 # exactOptionalPropertyTypes is not part of the strict default, so it is stated
 # here: a fresh scaffold of every preset typechecks clean with it on
 jq -e '.compilerOptions.exactOptionalPropertyTypes' "$P1/tsconfig.json" >/dev/null && ok "tsconfig exactOptionalPropertyTypes" || fail "tsconfig exactOptionalPropertyTypes missing"
+jq -e '.compilerOptions.erasableSyntaxOnly' "$P1/tsconfig.json" >/dev/null && ok "tsconfig erasableSyntaxOnly" || fail "tsconfig erasableSyntaxOnly missing"
 # strict should not be explicitly set (it is default in TS 6.0)
 jq '.compilerOptions | has("strict")' "$P1/tsconfig.json" | grep -q false && ok "tsconfig strict not explicit" || fail "tsconfig strict is explicit"
+
+# the shipped pattern must run as native TypeScript without transformation flags
+if node --input-type=module - "$TMPDIR/p3/lib/outcome.ts" <<'JS'
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+const outcome = await import(pathToFileURL(process.argv[2]).href);
+const expected = {
+  ArrayFailureReason: { IndexOutOfBounds: 'IndexOutOfBounds', EmptyArray: 'EmptyArray' },
+  OperationFailureReason: { NotFound: 'NotFound', ValidationError: 'ValidationError', ApiError: 'ApiError', Timeout: 'Timeout' },
+  InputFailureReason: { EmptyValue: 'EmptyValue', InvalidFormat: 'InvalidFormat' },
+  AbsenceFailureReason: { Missing: 'Missing', NotConfigured: 'NotConfigured' },
+  JsonParseFailureReason: { InvalidJson: 'InvalidJson' },
+};
+for (const [name, value] of Object.entries(expected)) {
+  assert.deepEqual(outcome[name], value);
+  assert.ok(Object.isFrozen(outcome[name]));
+}
+assert.deepEqual(outcome.safeJsonParse('{"value":1}'), { succeeded: true, result: { value: 1 } });
+assert.deepEqual(outcome.safeJsonParse('{'), { succeeded: false, reason: 'InvalidJson' });
+JS
+then ok "native TypeScript: generated failure names, values and helper behavior preserved"
+else fail "native TypeScript: generated outcome pattern cannot run unchanged"
+fi
+
+jq '.include = ["lib/**/*.ts"]' "$TMPDIR/p3/tsconfig.json" > "$TMPDIR/p3/tsconfig.reason-types.json"
+cat > "$TMPDIR/p3/lib/reason-types.ts" <<'TS'
+import { ArrayFailureReason, OperationFailureReason, InputFailureReason, AbsenceFailureReason, JsonParseFailureReason } from './outcome.ts';
+const reasons: readonly [ArrayFailureReason, OperationFailureReason, InputFailureReason, AbsenceFailureReason, JsonParseFailureReason] = [
+  ArrayFailureReason.EmptyArray, OperationFailureReason.ApiError, InputFailureReason.InvalidFormat,
+  AbsenceFailureReason.Missing, JsonParseFailureReason.InvalidJson,
+];
+export const invalidJson: JsonParseFailureReason = reasons[4];
+TS
+if "$SCRIPT_DIR/node_modules/.bin/tsc" --project "$TMPDIR/p3/tsconfig.reason-types.json" > "$TMPDIR/reason-types.log" 2>&1; then
+  ok "const vocabulary: all five names retain value and type imports"
+else
+  fail "const vocabulary: generated value and type names changed"
+  tail -20 "$TMPDIR/reason-types.log"
+fi
+printf '\nArrayFailureReason.EmptyArray = "changed";\nconst invalid: ArrayFailureReason = "not-a-reason";\n' >> "$TMPDIR/p3/lib/reason-types.ts"
+if "$SCRIPT_DIR/node_modules/.bin/tsc" --project "$TMPDIR/p3/tsconfig.reason-types.json" > "$TMPDIR/reason-types-negative.log" 2>&1; then
+  fail "const vocabulary: compiler accepted invalid mutation and reason"
+elif grep -q 'TS2540' "$TMPDIR/reason-types-negative.log" && grep -q 'TS2322' "$TMPDIR/reason-types-negative.log"; then
+  ok "const vocabulary: compiler rejects mutation and unknown reasons"
+else
+  fail "const vocabulary: compiler failed for an unrelated reason"
+  tail -20 "$TMPDIR/reason-types-negative.log"
+fi
+rm "$TMPDIR/p3/lib/reason-types.ts" "$TMPDIR/p3/tsconfig.reason-types.json"
+
+for preset in default webapp cli backend bot; do
+  generated="$TMPDIR/erasable-$preset"
+  "$GRIMUAH" init "$generated" --preset "$preset" 2>/dev/null <<< ""
+  if "$SCRIPT_DIR/node_modules/.bin/tsc" --project "$generated/tsconfig.json" > "$TMPDIR/typecheck-$preset.log" 2>&1; then
+    ok "erasable TypeScript: $preset scaffold typechecks"
+  else
+    fail "erasable TypeScript: $preset scaffold does not typecheck"
+    tail -20 "$TMPDIR/typecheck-$preset.log"
+  fi
+done
 
 # ── 8. example file suffixes ──
 test -f "$P1/src/utils/example.util.ts"          && ok "example.util.ts"          || fail "missing example.util.ts"
@@ -177,6 +238,28 @@ printf 'export const s = "a %s b";\n' $'\u2014' > "$P1/src/utils/emdash.util.ts"
 achk | grep -q "do not use em-dashes" && ok "grimuah check: catches em-dash" || fail "grimuah check: missed em-dash"
 rm -f "$P1/src/utils/let.util.ts" "$P1/src/utils/switch.util.ts" "$P1/src/utils/emdash.util.ts"
 achk | grep -q "grimuah check: clean" && ok "grimuah check: clean again after the three rules" || fail "grimuah check: not clean after cleanup"
+
+# the old enum-oriented rule ids remain valid but cannot disable the new ban
+cat > "$P1/src/utils/vocabulary.util.ts" <<'VOCABULARY'
+export const Mode = { Active: 'active', Pending: 'pending' } as const;
+export type Mode = (typeof Mode)[keyof typeof Mode];
+export type ResultKind = 'Ready' | 'Stopped';
+VOCABULARY
+achk > "$TMPDIR/const-vocabulary.log"
+grep -q 'use enum\|Declare a string enum' "$TMPDIR/const-vocabulary.log" && fail "enum policy: const objects or unions still recommend enums" || ok "enum policy: const objects and type-only unions accepted"
+jq '.rules = {"as-const": false, "literal-union-enum": false, "enum-placement": false}' "$P1/architecture.config.json" > "$P1/tmp.json"
+mv "$P1/tmp.json" "$P1/architecture.config.json"
+printf 'export enum Legacy { Active = "active" }\nexport const enum LegacyConst { Pending = "pending" }\n' > "$P1/src/utils/vocabulary.util.ts"
+achk > "$TMPDIR/enum-ban.log"
+grep -q 'has no rule for' "$TMPDIR/enum-ban.log" && fail "enum policy: deprecated ids rejected" || ok "enum policy: deprecated ids remain compatible"
+test "$(grep -c 'TypeScript enum declarations' "$TMPDIR/enum-ban.log")" -eq 2 && ok "enum policy: deprecated toggles do not disable either enum form" || fail "enum policy: executable enum escaped the new ban"
+jq '.exemptions += [{"rule": "literal-union-enum", "paths": ["src/utils/vocabulary.util.ts"], "reason": "legacy consumer config"}]' "$P1/architecture.config.json" > "$P1/tmp.json"
+mv "$P1/tmp.json" "$P1/architecture.config.json"
+achk > "$TMPDIR/enum-exemption.log"
+grep -q 'TypeScript enum declarations' "$TMPDIR/enum-exemption.log" && ok "enum policy: deprecated exemptions do not disable enum-declaration" || fail "enum policy: legacy exemption disabled the new rule"
+jq 'del(.rules) | .exemptions |= map(select(.reason != "legacy consumer config"))' "$P1/architecture.config.json" > "$P1/tmp.json"
+mv "$P1/tmp.json" "$P1/architecture.config.json"
+rm "$P1/src/utils/vocabulary.util.ts"
 
 # ── 17. add ──
 cd "$P1" && "$GRIMUAH" add validators 2>/dev/null || true

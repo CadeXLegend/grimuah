@@ -131,11 +131,141 @@ const Lexer = struct {
             .allowed => return true,
             .disallowed => return false,
             .deferred => {
-                const allowed = !canEndExpression(self.tokens.items[self.tokens.items.len - 1].text);
+                const allowed = !canEndExpression(self.tokens.items[self.tokens.items.len - 1].text) or self.afterControlCondition() or self.afterStatementBlock();
                 self.regex_state = if (allowed) .allowed else .disallowed;
                 return allowed;
             },
         }
+    }
+
+    /// A control-flow condition ends before a statement, not before a division.
+    /// A member call such as `object.if(value)` still ends an expression.
+    fn afterControlCondition(self: *const Lexer) bool {
+        return controlConditionBefore(self.tokens.items);
+    }
+
+    fn controlConditionBefore(tokens: []const Token) bool {
+        if (tokens.len == 0 or !tokens[tokens.len - 1].isPunct(")")) return false;
+        var depth: usize = 1;
+        var i = tokens.len - 1;
+        while (i > 0) {
+            i -= 1;
+            if (tokens[i].isPunct(")")) depth += 1;
+            if (!tokens[i].isPunct("(")) continue;
+            depth -= 1;
+            if (depth != 0) continue;
+            if (i == 0) return false;
+            var keyword = i - 1;
+            if (tokens[keyword].isWord("await") and keyword > 0 and tokens[keyword - 1].isWord("for")) keyword -= 1;
+            if (keyword > 0 and (tokens[keyword - 1].isPunct(".") or tokens[keyword - 1].isPunct("?."))) return false;
+            for ([_][]const u8{ "if", "while", "for", "with", "switch", "catch" }) |word| {
+                if (tokens[keyword].isWord(word)) return true;
+            }
+            return false;
+        }
+        return false;
+    }
+
+    fn afterStatementBlock(self: *const Lexer) bool {
+        const tokens = self.tokens.items;
+        if (tokens.len == 0 or !tokens[tokens.len - 1].isPunct("}")) return false;
+        const open = openingBracket(tokens, tokens.len - 1) orelse return false;
+        return braceContext(tokens, open) == .statement;
+    }
+
+    const BraceContext = enum { statement, expression_body, object };
+
+    /// Function expressions contain statements, but their closing brace ends a value.
+    /// Object literals contain properties and also end a value. Only statement blocks
+    /// allow a regex directly after their closing brace.
+    fn braceContext(tokens: []const Token, open: usize) BraceContext {
+        if (open == 0) return .statement;
+        const before = tokens[open - 1];
+        if (before.isPunct("=>")) return .expression_body;
+        if (controlConditionBefore(tokens[0..open])) return .statement;
+        for ([_][]const u8{ "else", "try", "catch", "finally", "do" }) |word| {
+            if (before.isWord(word)) return .statement;
+        }
+        if (declarationBefore(tokens, open)) |start| {
+            return if (statementPosition(tokens, start)) .statement else .expression_body;
+        }
+        if (before.isPunct(")")) return .expression_body; // method body
+        if (before.isPunct(";") or before.isPunct("}")) return .statement;
+        if (before.isPunct("{") or before.isPunct(":")) {
+            return if (statementPosition(tokens, open)) .statement else .object;
+        }
+        if (before.isWord("return") and before.line < tokens[open].line) return .statement;
+        return .object;
+    }
+
+    fn statementPosition(tokens: []const Token, start: usize) bool {
+        var from = start;
+        if (from > 0 and tokens[from - 1].isWord("async") and tokens[from - 1].line == tokens[from].line) from -= 1;
+        if (from == 0) return true;
+        const before = tokens[from - 1];
+        if (before.isWord("export")) return true;
+        if (before.isWord("default") and from > 1 and tokens[from - 2].isWord("export")) return true;
+        if (before.isPunct(";") or before.isPunct("}")) return true;
+        if (controlConditionBefore(tokens[0..from])) return true;
+        if (before.isPunct("{")) return braceContext(tokens, from - 1) != .object;
+        if (before.isPunct(":")) {
+            if (from > 1 and tokens[from - 2].kind == .word and statementPosition(tokens, from - 2)) return true;
+            var i = from - 1;
+            while (i > 0) {
+                i -= 1;
+                if (openingBracket(tokens, i)) |open| {
+                    i = open;
+                    continue;
+                }
+                if (tokens[i].isWord("case")) return true;
+                if (tokens[i].isPunct("{") or tokens[i].isPunct(";") or tokens[i].isPunct("=") or tokens[i].isPunct(":")) return false;
+            }
+            return false;
+        }
+        return before.line < tokens[from].line and (canEndExpression(before.text) or before.isWord("return"));
+    }
+
+    /// Stay within the current header. Balanced parameters and return types may
+    /// contain braces or keywords of their own.
+    fn declarationBefore(tokens: []const Token, body: usize) ?usize {
+        var i = body;
+        var angles: usize = 0;
+        while (i > 0) {
+            i -= 1;
+            const token = tokens[i];
+            if (token.isPunct(">") or token.isPunct(">>") or token.isPunct(">>>")) {
+                angles += token.text.len;
+                continue;
+            }
+            if (token.isPunct("<") and angles > 0) angles -= 1 else if (angles > 0) continue;
+            if (openingBracket(tokens, i)) |open| {
+                i = open;
+                continue;
+            }
+            if (token.isPunct("{") or token.isPunct(";") or token.isPunct("=") or token.isPunct("=>")) return null;
+            for ([_][]const u8{ "function", "class", "namespace", "module", "enum" }) |word| {
+                if (!token.isWord(word)) continue;
+                if (i > 0 and (tokens[i - 1].isPunct(".") or tokens[i - 1].isPunct("?."))) return null;
+                if (i + 1 < tokens.len and tokens[i + 1].isPunct(":")) return null;
+                return i;
+            }
+        }
+        return null;
+    }
+
+    fn openingBracket(tokens: []const Token, close: usize) ?usize {
+        const closing = tokens[close];
+        const opener: []const u8 = if (closing.isPunct(")")) "(" else if (closing.isPunct("]")) "[" else if (closing.isPunct("}")) "{" else return null;
+        var depth: usize = 1;
+        var i = close;
+        while (i > 0) {
+            i -= 1;
+            if (tokens[i].isPunct(closing.text)) depth += 1;
+            if (!tokens[i].isPunct(opener)) continue;
+            depth -= 1;
+            if (depth == 0) return i;
+        }
+        return null;
     }
 };
 
@@ -239,7 +369,7 @@ fn lex(lexer: *Lexer, stop: Stop) LexError!void {
             }
             try lexer.push(.punct, lexer.pos, lexer.pos + 1, lexer.line_number);
             lexer.pos += 1;
-            lexer.regex_state = .disallowed;
+            lexer.regex_state = .deferred;
             continue;
         }
 
@@ -759,11 +889,11 @@ test "tokenize matches every operator at its longest form" {
     // the full operator set, each read on its own: a missed multi-byte match
     // splits into two tokens and an over-eager one swallows a following space
     const operators = [_][]const u8{
-        ">>>=", "===", "!==", "**=", "&&=", "||=", "??=", "...", ">>>", "==",  "!=",
-        "<=",   ">=",  "&&",  "||",  "??",  "?.",  "++",  "--",  "+=",  "-=",  "*=",
-        "/=",   "%=",  "<<=", ">>=", "**",  "=>",  "|=",  "&=",  "^=",  "<<",  ">>",
-        "(",    ")",   "{",   "}",   "[",   "]",   ";",   ",",   ":",   "?",   ".",
-        "=",    "+",   "-",   "*",   "/",   "%",   "<",   ">",   "!",   "~",   "&",
+        ">>>=", "===", "!==", "**=", "&&=", "||=", "??=", "...", ">>>", "==", "!=",
+        "<=",   ">=",  "&&",  "||",  "??",  "?.",  "++",  "--",  "+=",  "-=", "*=",
+        "/=",   "%=",  "<<=", ">>=", "**",  "=>",  "|=",  "&=",  "^=",  "<<", ">>",
+        "(",    ")",   "{",   "}",   "[",   "]",   ";",   ",",   ":",   "?",  ".",
+        "=",    "+",   "-",   "*",   "/",   "%",   "<",   ">",   "!",   "~",  "&",
         "|",    "^",   "@",   "#",
     };
     // each operator is read after an identifier, so `/` cannot be taken for the
@@ -898,7 +1028,7 @@ const member_modifiers = [_][]const u8{
 /// scope pass reads the same set, so a keyword can never be mistaken for a
 /// reference to a binding of the same name
 pub const non_reference_words = [_][]const u8{
-    "true", "false", "null", "undefined", "this", "super", "typeof", "void", "delete", "await", "yield",
+    "true",      "false",   "null",  "undefined",  "this",   "super",    "typeof",    "void",       "delete",    "await",    "yield",
     "new",       "in",      "of",    "instanceof", "as",     "return",   "throw",     "if",         "else",      "for",      "while",
     "do",        "switch",  "case",  "default",    "break",  "continue", "try",       "catch",      "finally",   "function", "class",
     "const",     "let",     "var",   "import",     "export", "from",     "extends",   "implements", "interface", "type",     "enum",
@@ -1944,36 +2074,36 @@ const Parser = struct {
         return self.parseExpressionStatement();
     }
 
-const Handler = *const fn (*Parser) anyerror!ir.NodeIndex;
+    const Handler = *const fn (*Parser) anyerror!ir.NodeIndex;
 
-/// one handler per statement keyword. a dispatch table rather than a switch, so
-/// the set of statements the parser understands is readable in one place
-const statement_handlers = std.StaticStringMap(Handler).initComptime(.{
-    .{ "import", parseImport },
-    .{ "export", parseExport },
-    .{ "const", parseConst },
-    .{ "let", parseLet },
-    .{ "var", parseVar },
-    .{ "function", parseFunctionDeclaration },
-    .{ "class", parseClassDeclaration },
-    .{ "abstract", parseClassDeclaration },
-    .{ "if", parseIf },
-    .{ "for", parseFor },
-    .{ "while", parseWhile },
-    .{ "do", parseDoWhile },
-    .{ "switch", parseSwitch },
-    .{ "try", parseTry },
-    .{ "return", parseReturn },
-    .{ "throw", parseThrow },
-    .{ "break", parseBreakOrContinue },
-    .{ "continue", parseBreakOrContinue },
-    .{ "interface", parseTypeDeclaration },
-    .{ "type", parseTypeDeclaration },
-    .{ "enum", parseTypeDeclaration },
-    .{ "namespace", parseTypeDeclaration },
-    .{ "declare", parseTypeDeclaration },
-    .{ "async", parseAsyncDeclaration },
-});
+    /// one handler per statement keyword. a dispatch table rather than a switch, so
+    /// the set of statements the parser understands is readable in one place
+    const statement_handlers = std.StaticStringMap(Handler).initComptime(.{
+        .{ "import", parseImport },
+        .{ "export", parseExport },
+        .{ "const", parseConst },
+        .{ "let", parseLet },
+        .{ "var", parseVar },
+        .{ "function", parseFunctionDeclaration },
+        .{ "class", parseClassDeclaration },
+        .{ "abstract", parseClassDeclaration },
+        .{ "if", parseIf },
+        .{ "for", parseFor },
+        .{ "while", parseWhile },
+        .{ "do", parseDoWhile },
+        .{ "switch", parseSwitch },
+        .{ "try", parseTry },
+        .{ "return", parseReturn },
+        .{ "throw", parseThrow },
+        .{ "break", parseBreakOrContinue },
+        .{ "continue", parseBreakOrContinue },
+        .{ "interface", parseTypeDeclaration },
+        .{ "type", parseTypeDeclaration },
+        .{ "enum", parseTypeDeclaration },
+        .{ "namespace", parseTypeDeclaration },
+        .{ "declare", parseTypeDeclaration },
+        .{ "async", parseAsyncDeclaration },
+    });
 
     fn parseIf(self: *Parser) !ir.NodeIndex {
         const from = self.begin();

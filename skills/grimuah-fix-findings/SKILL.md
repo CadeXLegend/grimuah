@@ -36,7 +36,9 @@ Do not use it to write new code so that it passes in the first place (that is th
 | `contains only N file(s)` | give the surface a second file, merge it into its consumer, or drop the surface from the config |
 | `innate member ... imports from deeper surface` | lift the type to the shallowest common ancestor and import it from there |
 | `centralized 'types/' directory detected` | co-locate the contents into the surfaces that own them, then delete the directory |
-| `do not use let` / `==` / `as any` / `any` / chained cast / proxy re-export / `as const` | use the replacement the message names |
+| `do not use let` / `==` / `as any` / `any` / chained cast / proxy re-export | use the replacement the message names |
+| `enum-declaration` | replace executable `enum` or `const enum` with a const object and derived value type, or a type-only union |
+| `constant-object-placement` | move the named runtime vocabulary to its owning `.config.ts` at `config_weight >= 4` or with an existing matching sibling config |
 | `do not use null` / `names an absence` | return an `Outcome`, or lift the value with `fromUndefined` from `lib/outcome.ts` where it enters |
 | `This property is optional` / `This parameter is optional` | give it a default at the boundary, or take an `Outcome` the caller has to read |
 | `This method is optional` / `This class member is optional` | make it required and implemented on every path, or initialise it where the class is constructed; a class field is state the class owns rather than a value it was handed |
@@ -73,6 +75,9 @@ A rule the config omits is on. A rule named `true` in a disabled layer stays off
 9. Report a wrong finding rather than working around it. Reduce it to the smallest file that still reproduces it, keep the exact `grimuah check` output, and file it against the grimuah repository with the reproducing file. Working around a false positive usually means weakening the config for everyone on the project.
 
 ## Pitfalls
+- Const objects with `as const` and type-only literal unions are allowed. A type-only union needs no runtime object. `Object.freeze` is optional for shallow runtime immutability.
+- `as-const`, `literal-union-enum`, and `enum-placement` are DEPRECATED NO-OP compatibility IDs. Their toggles and exemptions parse but cannot disable `enum-declaration` or `constant-object-placement`. Use the new IDs for their own toggles or exemptions.
+- A paired const object and derived type preserve export names and member values, not member-specific enum type syntax. Use `typeof Vocabulary.Member` in such type positions.
 - The unknown-rule guard stops the whole run: `architecture.config.json` naming a rule grimuah does not have prints `Error: architecture.config.json names the rule 'x', which grimuah has no rule for.` and exits 1 without linting anything. A typo there looks like a broken install.
 - Pre-pass findings are printed before engine findings, so the first line of output is usually the surface-level complaint and the code-level complaint is further down. Read to the end before deciding the scope of the fix.
 - A pre-pass finding carries line 0 or line 1 rather than a real line, since it is a path or file-level check. Do not go looking for a defect on line 0 of a directory.

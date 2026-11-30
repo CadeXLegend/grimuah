@@ -22,6 +22,7 @@ const tsconfig_template: []const u8 =
     \\    "forceConsistentCasingInFileNames": true,
     \\    "resolveJsonModule": true,
     \\    "isolatedModules": true,
+    \\    "erasableSyntaxOnly": true,
     \\    "allowImportingTsExtensions": true,
     \\    "exactOptionalPropertyTypes": true,
     \\    "noImplicitOverride": true,
@@ -208,35 +209,35 @@ fn applyPatches(allocator: std.mem.Allocator, cfg: *config.Config, answers: Inte
 
     // add db under src/, depth 1
     if (answers.db and !presence.has_db) {
-        new_surfaces[insert_idx] = createSurface(allocator, "db", "src/db", 1, next_dag_order, &.{ ".repo.ts" }, &.{ ".types.ts", ".config.ts", ".spec.ts", "schema.ts" });
+        new_surfaces[insert_idx] = createSurface(allocator, "db", "src/db", 1, next_dag_order, &.{".repo.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts", "schema.ts" });
         insert_idx += 1;
         next_dag_order += 1;
     }
 
     // add middleware under src/, depth 1
     if (answers.middleware and !presence.has_middleware) {
-        new_surfaces[insert_idx] = createSurface(allocator, "middleware", "src/middleware", 1, next_dag_order, &.{ ".middleware.ts" }, &.{ ".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts" });
+        new_surfaces[insert_idx] = createSurface(allocator, "middleware", "src/middleware", 1, next_dag_order, &.{".middleware.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts" });
         insert_idx += 1;
         next_dag_order += 1;
     }
 
     // add pages under src/, depth 1
     if (answers.pages and !presence.has_pages) {
-        new_surfaces[insert_idx] = createSurface(allocator, "pages", "src/pages", 1, next_dag_order, &.{ ".page.ts" }, &.{ ".types.ts", ".config.ts", ".spec.ts" });
+        new_surfaces[insert_idx] = createSurface(allocator, "pages", "src/pages", 1, next_dag_order, &.{".page.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts" });
         insert_idx += 1;
         next_dag_order += 1;
     }
 
     // add commands under src/, depth 1
     if (answers.commands and !presence.has_commands) {
-        new_surfaces[insert_idx] = createSurface(allocator, "commands", "src/commands", 1, next_dag_order, &.{ ".command.ts" }, &.{ ".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts" });
+        new_surfaces[insert_idx] = createSurface(allocator, "commands", "src/commands", 1, next_dag_order, &.{".command.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts" });
         insert_idx += 1;
         next_dag_order += 1;
     }
 
     // add tasks under src/, depth 1
     if (answers.tasks and !presence.has_tasks) {
-        new_surfaces[insert_idx] = createSurface(allocator, "tasks", "src/tasks", 1, next_dag_order, &.{ ".task.ts" }, &.{ ".types.ts", ".config.ts", ".spec.ts" });
+        new_surfaces[insert_idx] = createSurface(allocator, "tasks", "src/tasks", 1, next_dag_order, &.{".task.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts" });
         insert_idx += 1;
         next_dag_order += 1;
     }

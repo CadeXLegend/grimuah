@@ -2,8 +2,32 @@
 
 verification fixtures for the native rule engine in `src/lint.zig`.
 
-every file here is deliberately violating or deliberately clean, and each one
-pins a specific edge case of biome 2.5.11's plugin semantics: em-dash / `let` /
+## current vocabulary policy
+
+`enum-declaration` rejects executable TypeScript `enum` and `const enum` declarations.
+Const objects with `as const` and type-only literal unions are allowed.
+The object remains at runtime, while `as const` and types erase.
+`Object.freeze` is optional for shallow runtime immutability.
+A type-only union requires no runtime object.
+
+`constant-object-placement` is a structural warning for named runtime vocabularies.
+It uses the existing `config_weight >= 4` threshold or an existing matching sibling `.config.ts`.
+A neighbor's config does not open that gate.
+
+`as-const`, `literal-union-enum`, and `enum-placement` are DEPRECATED NO-OP compatibility IDs.
+Existing toggles and exemptions parse, but cannot disable either new rule.
+
+Keep intentional enum-negative fixtures and historical examples intact.
+Ambient third-party contracts and Zig enums are not executable TypeScript enum declarations.
+The policy does not require removal of every occurrence of the word `enum`.
+
+## fixture history
+
+The following notes describe fixture history, including the old oracle verdicts.
+Historical row counts do not define current findings for the deprecated rules.
+
+Every file here is deliberately violating or deliberately clean. The original fixtures
+pin specific edge cases of biome 2.5.11's plugin semantics: em-dash / `let` /
 `switch` are dead rules, `null` matches property names and type positions but
 never strings or regexes, `as any` matches the type the cast names (`as any`,
 `as any[]`, `as any | T`) while `: any` annotations stay out, chained casts need
@@ -42,23 +66,18 @@ too: `await-in-loop.ts`, `boolean-flag-argument.ts`,
 each one trips its rule and pins the shapes that rule must leave alone, and the
 two named `.config.ts` are the pair whose rules read the file's own name
 
-`require-enum-over-literal-union.service.ts` carries a suffix in its own name on
-purpose: the rule reads the file's name as well as its types, so only a module
-named `<name>.<kind>.ts` is in scope, and an unsuffixed fixture would report
-nothing
+`require-enum-over-literal-union.service.ts` retains its historical filename.
+The former rule read the `<name>.<kind>.ts` suffix as part of its scope.
+The compatibility ID `literal-union-enum` now reports nothing. Type-only literal unions are allowed.
 
-`require-enum-in-config-file.repo.ts` carries a suffix for the same reason, and
-the copied path supplies the other half of the rule's scope: the module lands at
-`src/probe/<name>`, which is an implementation module, while a file with no
-behaviour kind is an entry point, a file at the tree's top level is the shared
-root library, and a `.config.ts` is where the enum belongs rather than where it
-violates anything. the declarations it leaves alone are the three the detector
-decides on: an unexported enum, the enum inside a `declare module` block, and the
-enum inside a bare block. the one row it reports is the `export enum` at line 18,
-and the rule's own unit test pins the other three shapes the same declaration
-arrives in: `export declare enum`, an `export` on a line of its own, and
-`export const enum`, which the front-end models as a const declaration whose
-leading words still carry `enum`
+`require-enum-in-config-file.repo.ts` also retains its historical filename.
+The former placement rule read that suffix and the copied `src/probe/<name>` path.
+Its historical finding targeted the exported enum, not the unexported, ambient-module, or bare-block declarations.
+The old tests also covered `export declare enum`, a separate-line `export`, and `export const enum`.
+These shapes remain useful parser and negative-test examples, not guidance to move executable enums into config.
+The compatibility ID `enum-placement` now reports nothing.
+Executable declarations belong to `enum-declaration`, regardless of placement or export status.
+Ambient third-party contracts remain distinct from executable declarations.
 
 `no-optional-properties.ts` also pins the two type positions the parser does not
 model, so the fixture fails if the reader stops reaching them: an optional
@@ -133,8 +152,8 @@ occurrences, and its threshold is three, so a pair of files reports nothing at a
 sentence the three share reports one row per file, at the literal's own line, and the
 second sentence the fixture holds is written into two of the three on purpose, which is
 the exclusion that pair pins. the two entries each file holds sit under the config bar,
-so the rows they pin name a named constant rather than a `.config.ts`, which is where the
-three rules that point at one send a reader once the file's own vocabulary earns it
+so the historical rows name a named constant rather than a `.config.ts`.
+The current copy rules share the config gate with `constant-object-placement`
 
 `no-repeated-inline-copy.ts` is the corpus's only single-file copy fixture, and the
 sentence it holds is written twice inside the one module on purpose: this rule's verdict
