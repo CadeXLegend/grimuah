@@ -648,6 +648,9 @@ pub const Rule = struct {
     match: ?*const fn (*const Context) anyerror!void = null,
 };
 
+/// Keep retired IDs loadable without assigning them another rule's behavior.
+fn checkRetiredRule(_: *const Context) !void {}
+
 pub const em_dash = "do not use em-dashes; use commas, colons, or sentence breaks instead";
 pub const null_literal = "do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json";
 pub const undefined_literal = "This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.";
@@ -659,7 +662,8 @@ pub const as_any = "'as any' bypasses type safety entirely; use a proper type in
 pub const any_type = "This `any` type bypasses type safety. Write the type you mean instead.";
 pub const chained_cast = "chained 'as' casts bypass type safety; use a single cast only";
 pub const reexport = "do not proxy re-export; every export must originate from the file that defines it";
-pub const as_const = "use enum instead of const + as const; enum gives you both value and type in one declaration";
+pub const as_const = "Deprecated compatibility entry. This rule has no effect; const objects and `as const` are allowed.";
+pub const enum_declaration = "Do not use TypeScript enum declarations. Use a named constant object for runtime values, or a literal union for types.";
 pub const throw_stmt = "do not use throw; all errors must flow through OperationOutcome. see lib/outcome.ts";
 pub const bare_catch = "do not use bare catch with silent failure; log the error or return an Outcome";
 pub const silent_catch = "catch block must handle or log the error, not silently discard it";
@@ -680,7 +684,7 @@ pub const unbounded_collection_read = "This query reads a collection with no LIM
 pub const for_of_accumulation = "This for..of loop builds an array by pushing into it. Use map, filter, flatMap or reduce instead.";
 pub const config_behaviour = "This .config.ts file declares a function. Move the behaviour into the surface's own module.";
 pub const if_chain_dispatch = "These {d} branches dispatch on one subject. Declare a Record or Map from the subject's value to the handler.";
-pub const literal_union_enum = "This union of {d} string literals carries no runtime value. Declare a string enum and use its members as the discriminant.";
+pub const literal_union_enum = "Deprecated compatibility entry. This rule has no effect; type-only literal unions are allowed.";
 pub const optional_property = "This property is optional. Make it required and default it at the boundary, or model the states as a discriminated union.";
 pub const optional_parameter = "This parameter is optional. Give it a default value, or model the absence as an `Outcome` from lib/outcome.ts.";
 pub const optional_method = "This method is optional. Make it required and implemented on every path, or model the states as a discriminated union.";
@@ -690,7 +694,8 @@ pub const readonly_type_member = "This property is mutable. Add `readonly`, and 
 pub const scalar_failure_return = "This async operation reports its failure as a bare boolean or number, so a caller cannot tell the answer from the error. Return an outcome value that names the failure reason.";
 pub const discarded_outcome = "This call returns an Outcome and nothing reads the result, so its failure branch is unreachable. Assign the result and narrow `succeeded`, or log the failure where the call is best effort.";
 pub const unread_scalar_result = "This call's declared result is a bare boolean or number and nothing reads it, so the failure channel exists only in the signature. Read the result and act on it, or narrow the callee to a `void` result.";
-pub const enum_placement = "This enum is a configuration constant declared in an implementation module. Move it to the surface's .config.ts file.";
+pub const enum_placement = "Deprecated compatibility entry. This rule has no effect and does not enable the enum-declaration ban.";
+pub const constant_object_placement = "This named constant object belongs in the implementation module's sibling `.config.ts`. The module has enough configuration to need that file. Move the object there.";
 pub const import_cycle = "This import closes a cycle: the file it names imports back into this one, so module initialisation order decides what this file sees. Lift the shared symbols into a module at or above the shallower of the two, or invert one direction with a callback.";
 pub const shared_type_placement = "This type is imported from another directory, so this module's behaviour is coupled to it. Declare it in {s}.types.ts instead.";
 pub const redundant_allowed_import = "Surface '{s}' (dagOrder {d}) grants '{s}' (dagOrder {d}), which the dag already permits. Delete the entry from its allowedImports list.";
@@ -711,7 +716,7 @@ pub const repeated_inline_copy = "This sentence is written more than once in thi
 /// sentence rather than reword it
 pub const duplicated_user_facing_copy_without_config = "This sentence is written in three or more files. Declare it once as a named constant the other files import, or lift it to the shared module when several surfaces need it.";
 pub const repeated_inline_copy_without_config = "This sentence is written more than once in this file. Declare it once as a module-level constant and name it at both sites.";
-pub const literal_duplicating_config_value = "This literal duplicates `{s}`, which the surface's own `.config.ts` already declares. Reference the enum member instead.";
+pub const literal_duplicating_config_value = "This literal duplicates `{s}`, which the surface's own `.config.ts` already declares. Reference the constant member instead.";
 pub const duplicated_computation = "This computation `{s}` is written in {d} other file{s}. Extract it into a shared function both call sites import.";
 pub const renamed_duplicate_body = "`{s}` is a byte-identical body, also declared {d} times across {d} files as {s}, for example {s}. Lift the implementation into one shared declaration and import it from both call sites.";
 
@@ -851,7 +856,15 @@ pub const all = [_]Rule{
         .layer = .resilience,
         .severity = .err,
         .message = as_const,
-        .match = resilience.checkAsConst,
+        .match = checkRetiredRule,
+    },
+    .{
+        .name = "enum-declaration",
+        .layer = .resilience,
+        .severity = .err,
+        .message = enum_declaration,
+        .oracle = false,
+        .match = resilience.checkEnumDeclaration,
     },
     .{
         .name = "throw-statement",
@@ -994,9 +1007,8 @@ pub const all = [_]Rule{
         .layer = .resilience,
         .severity = .warn,
         .message = literal_union_enum,
-        .syntax = .ir,
         .oracle = false,
-        .match = resilience.checkLiteralUnionEnum,
+        .match = checkRetiredRule,
     },
     .{
         .name = "optional-property",
@@ -1086,9 +1098,17 @@ pub const all = [_]Rule{
         .layer = .structural,
         .severity = .warn,
         .message = enum_placement,
+        .oracle = false,
+        .match = checkRetiredRule,
+    },
+    .{
+        .name = "constant-object-placement",
+        .layer = .structural,
+        .severity = .warn,
+        .message = constant_object_placement,
         .syntax = .ir,
         .oracle = false,
-        .match = structural.checkEnumPlacement,
+        .match = structural.checkConstantObjectPlacement,
     },
     .{
         .name = "import-cycle",

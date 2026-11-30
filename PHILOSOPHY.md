@@ -33,9 +33,21 @@ it is a hardcoded value with extra indirection
 
 a `.config.ts` that would hold three entries is not config either
 
-it is a second file to open for three constants the module already declares, so the rules that point at one stay quiet until it would hold four or more
+a second file adds indirection for constants the module already declares
 
-a config the surface already has is the destination either way, because nothing new is created by adding to it
+`constant-object-placement` keeps the existing `config_weight >= 4` threshold
+
+an existing matching sibling config also opens that gate, because adding to it creates no new file
+
+this warning places named runtime vocabularies, not type-only literal unions
+
+a type-only union needs no runtime object
+
+a runtime vocabulary uses a const object with `as const`, not an executable TypeScript `enum` or `const enum`
+
+the object remains at runtime, while `as const` and types erase
+
+`Object.freeze` is optional when shallow runtime immutability is useful
 
 a lint rule that never fires is noise
 

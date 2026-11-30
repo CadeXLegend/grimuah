@@ -26,7 +26,7 @@ Do not use it for a greenfield project, where scaffolding is faster (that is the
 | Stage | Layers | What it asks of you |
 | ----- | ------ | ------------------- |
 | 1 | `cosmetic`, `structural` | file names, file locations, and the direction of imports |
-| 2 | plus `resilience` | rewrite `let`, `switch`, C-style `for`, `==`, `null`, `undefined`, `as any`, `as const`, and give every optional property, parameter, method and class member a default or a definition |
+| 2 | plus `resilience` | rewrite `let`, `switch`, C-style `for`, `==`, `null`, `undefined`, `as any`, executable `enum` and `const enum`, and give every optional property, parameter, method and class member a default or a definition |
 | 3 | plus `behavioural` | convert `throw` into returned outcomes, handle every `catch` |
 | 4 | plus the pre-commit gate | add `grimuah check` to the hook once the tree is clean |
 
@@ -36,13 +36,29 @@ Set the stage in `architecture.config.json` by turning the not-yet-adopted layer
 
 8. Give every surface two or more files as you go, since the singleton rule reports a one-file surface and an empty one. A directory whose single file is real has three honest endings: it gains a second real file, it merges into the surface that consumes it, or it stops being a surface and its file moves somewhere that is.
 
-9. Land stage two file by file, since each banned construct is a local rewrite: `let` to `const` (a module-level mutable cache is the one exception the rule allows), `switch` to a `Record` dispatch table, `for (;;)` to `map`/`filter`/`reduce`/`for..of` where the loop does not accumulate, `as any` to the type you mean, and `{ ... } as const` to an enum, in the surface's `.config.ts` once the file's own vocabulary earns one and beside the code while it does not. Absence is the one that changes a signature rather than a line: `null`, `undefined` and a `?` on a property or a parameter all go, and a value that may not be there becomes an `Outcome` from `lib/outcome.ts`, lifted with `fromUndefined` where it enters. Land that part with stage three, since it is the same signature-changing pass.
+9. Land stage two file by file. Use these replacements:
+   - `const` for `let`, except for module-level mutable caches
+   - a `Record` dispatch table for `switch`
+   - `map`, `filter`, `reduce`, or non-accumulating `for..of` for `for (;;)`
+   - the intended type for `as any`
+   - a const object with `as const` for executable `enum` or `const enum`
+
+   Keep type-only literal unions without a runtime object. Use `Object.freeze` only for shallow runtime immutability. The object remains at runtime, while `as const` and types erase.
+
+   For named runtime vocabularies, obey `constant-object-placement`. If `config_weight >= 4` or the matching sibling config exists, move the vocabulary to its owning `.config.ts`.
+
+   Absence is the one that changes a signature rather than a line: `null`, `undefined` and a `?` on a property or a parameter all go, and a value that may not be there becomes an `Outcome` from `lib/outcome.ts`, lifted with `fromUndefined` where it enters. Land that part with stage three, since it is the same signature-changing pass.
+
+   When migrating generated failure vocabularies, preserve exported value names, exported type names, member keys, and values. Pair each const object with a same-named derived value type, such as `type Reason = typeof Reason[keyof typeof Reason]`. The five generated failure vocabularies use frozen objects with these paired types. Replace member-specific type references such as `Reason.Member` with `typeof Reason.Member`. A const object does not automatically reproduce numeric-enum reverse mappings.
 
 10. Land stage three last, because it is the only stage that changes function signatures. Move the shipped `lib/outcome.ts` in as-is, then convert the fallible functions one surface at a time, starting at the deepest surface so the callers can be updated in the same pass.
 
 11. Turn `grimuah check` on in the pre-commit hook only when the tree is clean, and keep the hook's existing commands. Until then, run it in CI as an informational step or not at all, but never as a blocking gate that everyone learns to bypass.
 
 ## Pitfalls
+- `as-const`, `literal-union-enum`, and `enum-placement` remain DEPRECATED NO-OP compatibility IDs. Existing toggles and exemptions parse but cannot disable `enum-declaration` or `constant-object-placement`. Use the new IDs for their own toggles or exemptions.
+- Generated compiler configs and the repository template compiler config enable `erasableSyntaxOnly: true`. Preserve this compiler guard against non-erasable syntax. Node 24's optional transform flag does not change the flag-free policy, and Node 26 removed that flag.
+- Ambient third-party enum contracts are not executable declarations. Preserve them, Zig enums, historical descriptions, and intentional enum-negative fixtures.
 - The generator leaves one `example<suffix>.ts` per added surface. Delete it in an existing directory, and remember the surface still counts as a singleton until a real second file lands.
 - `grimuah add` never moves or renames files. Registering a surface and renaming its contents are two separate passes.
 - `grimuah check` in a directory with no config, or in a subdirectory of the repo, does not walk upward looking for one. Run it at the root.

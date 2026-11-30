@@ -55,6 +55,8 @@ the rest is scaffolding, a rule engine, and a chef's kiss
 
 - [quickstart](#quickstart)
 - [languages](#languages)
+- [erasable TypeScript](#erasable-typescript)
+- [repository checks](#repository-checks)
 - [core principles](#core-principles)
 - [presets](#presets)
 - [commands](#commands)
@@ -156,6 +158,62 @@ adding a language means adding a front-end beside `src/lang/ts.zig`, not rewriti
 
 ---
 
+## erasable TypeScript
+
+The TypeScript rules target flag-free execution with type stripping.
+`enum-declaration` rejects executable `enum` and `const enum` declarations.
+Const objects with `as const` and type-only literal unions are allowed.
+A type-only union needs no runtime object.
+
+The const object remains at runtime. The `as const` assertion and type declarations erase.
+`Object.freeze` is optional for shallow runtime immutability, not a requirement for every vocabulary.
+`constant-object-placement` warns only at `config_weight >= 4` or when the matching sibling `.config.ts` already exists.
+
+Node 24 offers the optional `--experimental-transform-types` flag. Node 26 removed it.
+This policy targets erasable code, not every execution mode that Node or a third-party loader supports.
+Generated compiler configs and the repository template compiler config set `erasableSyntaxOnly: true` as a compiler guard.
+This guard rejects non-erasable TypeScript syntax. It does not replace the architecture rules.
+
+The five generated failure vocabularies use frozen const objects paired with same-named derived value types.
+They preserve exported value names, exported type names, member keys, and string values.
+
+```ts
+export const ParseFailureReason = Object.freeze({
+  EmptyInput: "EmptyInput",
+  NotJson: "NotJson",
+} as const);
+export type ParseFailureReason =
+  typeof ParseFailureReason[keyof typeof ParseFailureReason];
+```
+
+A member-specific type uses `typeof ParseFailureReason.EmptyInput`, not the former enum type syntax `ParseFailureReason.EmptyInput`.
+The pair does not reproduce numeric-enum reverse mappings.
+
+Sources:
+- [Node.js TypeScript support](https://nodejs.org/docs/latest-v26.x/api/typescript.html)
+- [TypeScript objects vs enums](https://www.typescriptlang.org/docs/handbook/enums.html#objects-vs-enums)
+
+---
+
+## repository checks
+
+Use Node.js 24 and Zig 0.17 for repository checks.
+From the Grimuah checkout, install the declared development dependencies before the end-to-end checks.
+
+```sh
+pnpm install
+zig build test
+zig build
+pnpm typecheck
+pnpm test
+bash rule-docs.sh
+```
+
+The end-to-end checks run the generated TypeScript without transformation flags.
+They also check all five generated presets with the installed TypeScript compiler.
+
+---
+
 ## core principles
 
 the short version, with the long version in [PHILOSOPHY.md](PHILOSOPHY.md)
@@ -220,9 +278,13 @@ pre-passes can be skipped by disabling the corresponding layer in the config
 
 **`rules`**
 
-prints every rule the engine can report, grouped by layer, with its name, severity, and the sentence a run prints
+prints registered rule IDs by layer, with each name, severity, and message
 
 the names are the keys `architecture.config.json` turns a rule off with
+
+`as-const`, `literal-union-enum`, and `enum-placement` remain DEPRECATED NO-OP compatibility entries
+
+their existing toggles and exemptions parse, but cannot disable `enum-declaration` or `constant-object-placement`
 
 **`skills list`**
 
@@ -292,7 +354,9 @@ every layer is `true` and every rule is on by default
 
 `grimuah init` writes a config with all four layers enabled and no `rules` block at all, because a rule the `rules` object omits keeps running
 
-so the config a fresh project gets needs no rule keys to run all 56 rules
+so the config a fresh project gets needs no rule keys to run all 58 rules
+
+deprecated no-op compatibility entries never report findings, regardless of their toggles
 
 ### every layer on
 

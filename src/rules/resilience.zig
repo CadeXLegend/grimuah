@@ -2,7 +2,6 @@ const std = @import("std");
 const root = @import("../rules.zig");
 const tokens_mod = @import("tokens.zig");
 const ir = @import("../ir.zig");
-const naming = @import("naming.zig");
 const typemodel = @import("../lang/typemodel.zig");
 
 const Token = tokens_mod.Token;
@@ -155,26 +154,55 @@ pub fn checkReexport(context: *const root.Context) !void {
     }
 }
 
-/// `` `const $name = { $members } as const` ``. a type annotation on the name
-/// (`const X: T = { ... } as const`) does not match, a binding pattern
-/// (`const { a } = { ... } as const`) does. the tree does not record the
-/// annotation, so a tree version would start reporting the annotated form
-pub fn checkAsConst(context: *const root.Context) !void {
-    const tokens = context.tokens;
-    for (tokens, 0..) |token, i| {
-        if (!token.isWord("const")) continue;
-        if (tokens_mod.isMemberAccess(tokens, i)) continue;
-
-        const eq = tokens_mod.findDeclaratorEquals(tokens, i + 1) orelse continue;
-        if (eq + 1 >= tokens.len or !tokens[eq + 1].isPunct("{")) continue;
-
-        const obj_close = tokens_mod.matchingBracket(tokens, eq + 1) orelse continue;
-        if (obj_close + 2 >= tokens.len) continue;
-        if (!tokens[obj_close + 1].isWord("as")) continue;
-        if (!tokens[obj_close + 2].isWord("const")) continue;
-
-        try context.report(token.line, .resilience, root.as_const, .err);
+/// Read tokens because namespaces have no children in the IR and `const enum`
+/// follows the variable parser. An enum needs a name and a body, not just a keyword.
+pub fn checkEnumDeclaration(context: *const root.Context) !void {
+    for ([_][]const u8{ ".d.ts", ".d.mts", ".d.cts" }) |suffix| {
+        if (std.mem.endsWith(u8, context.path, suffix)) return;
     }
+
+    const tokens = context.tokens;
+    var i: usize = 0;
+    while (i < tokens.len) : (i += 1) {
+        if (tokens_mod.isMemberAccess(tokens, i)) continue;
+        if (ambientBodyEnd(tokens, i)) |end| {
+            i = end;
+            continue;
+        }
+        if (!tokens[i].isWord("enum")) continue;
+        if (i + 2 >= tokens.len or tokens[i + 1].kind != .word or !tokens[i + 2].isPunct("{")) continue;
+        if (tokens_mod.matchingBracket(tokens, i + 2) == null) continue;
+        try context.report(tokens[i].line, .resilience, root.enum_declaration, .err);
+    }
+}
+
+/// Skip only a complete ambient header and its balanced body. Do not search for
+/// an arbitrary later brace, which could belong to the next executable declaration.
+fn ambientBodyEnd(tokens: []const Token, start: usize) ?usize {
+    if (!tokens[start].isWord("declare")) return null;
+    var i = start + 1;
+    if (i >= tokens.len) return null;
+    if (tokens[i].isWord("const")) i += 1;
+    if (i >= tokens.len) return null;
+    if (tokens[i].isWord("enum")) {
+        i += 1;
+        if (i >= tokens.len or tokens[i].kind != .word) return null;
+        i += 1;
+    } else if (tokens[i].isWord("global")) {
+        i += 1;
+    } else if (tokens[i].isWord("namespace") or tokens[i].isWord("module")) {
+        i += 1;
+        if (i >= tokens.len) return null;
+        if (tokens[i].kind == .string) {
+            i += 1;
+        } else {
+            if (tokens[i].kind != .word) return null;
+            i += 1;
+            while (i + 1 < tokens.len and tokens[i].isPunct(".") and tokens[i + 1].kind == .word) i += 2;
+        }
+    } else return null;
+    if (i >= tokens.len or !tokens[i].isPunct("{")) return null;
+    return tokens_mod.matchingBracket(tokens, i);
 }
 
 /// `any` used as a type anywhere, which is the `as any` cast's sibling: the
@@ -547,41 +575,6 @@ fn holds(text: []const u8, word: []const u8, whole_word: bool) bool {
 
 fn isWordByte(byte: u8) bool {
     return std.ascii.isAlphanumeric(byte) or byte == '_';
-}
-
-/// a surface module's stem carries two parts: `<name>.<kind>`, before the
-/// extension
-const MIN_SURFACE_STEM_PARTS = 2;
-
-/// a union of two or more string literals in a type alias, a property, a
-/// parameter or a variable annotation
-///
-/// the file scope is the suffixed-module convention: a surface module is named
-/// `<name>.<kind>.ts`, so an unsuffixed module is the root library or a process
-/// entry script, and an entry script cannot use an enum at runtime, which is why
-/// the corpus duplicates its string tables there. a `.d.ts` declares a type it
-/// does not own, so it is out of scope too
-///
-/// a return annotation is the one position not read: this detector reports the
-/// four above and no function's return, unlike the other three type rules
-pub fn checkLiteralUnionEnum(context: *const root.Context) !void {
-    if (std.mem.endsWith(u8, context.path, ".d.ts")) return;
-    if (naming.stemPartCount(naming.fileNameOf(context.path)) < MIN_SURFACE_STEM_PARTS) return;
-    const module = context.module orelse return;
-
-    var table = try typemodel.analyze(context.allocator, context.tokens, module, context.walk);
-    defer table.deinit();
-
-    for (table.items) |annotation| {
-        if (annotation.position == .return_type) continue;
-        const member_count = typemodel.stringLiteralUnionCount(context.tokens, annotation.type_start, annotation.type_end);
-        if (member_count == 0) continue;
-        const message = try std.fmt.allocPrint(context.allocator, root.literal_union_enum, .{member_count});
-        defer context.allocator.free(message);
-        // the detector reports the type node's own start, which for each of these
-        // positions is the type rather than the declaration that carries it
-        try context.report(context.tokens[annotation.type_start].line, .resilience, message, .warn);
-    }
 }
 
 /// an optional property, in an interface and in a type literal
@@ -1058,6 +1051,10 @@ fn exampleFileOf(group: root.RenamedBody, path: []const u8) []const u8 {
 const config = @import("../config.zig");
 const probe = @import("probe.zig");
 
+test {
+    _ = @import("enum_policy_tests.zig");
+}
+
 test "a mutable property of a type literal is reported, and an interface's is not" {
     const message = "This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.";
     const source =
@@ -1228,7 +1225,7 @@ test "an optional property is reported in an interface and a type literal, and a
         "12: This class member is optional. Initialise or implement it where the class is constructed, or model the states as a discriminated union.",
     };
     try probe.expect(.resilience, "probe.ts", source, rows);
-    // a declaration file is in scope, unlike the literal-union rule's
+    // Optional properties remain in scope in declaration files.
     try probe.expect(.resilience, "probe.d.ts", source, rows);
 }
 
@@ -1290,7 +1287,7 @@ test "a readonly modifier does not hide an optional property" {
     });
 }
 
-test "a literal union is reported in the four positions, and a return annotation is not" {
+test "enum policy allows literal unions in every annotation position" {
     const source =
         \\export type Wave = "left" | "right";
         \\
@@ -1305,37 +1302,28 @@ test "a literal union is reported in the four positions, and a return annotation
         \\}
         \\
     ;
-    try probe.expect(.resilience, "probe.service.ts", source, &.{
-        "1: This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.",
-        "4: This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.",
-        "7: This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.",
-        "9: This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.",
-    });
+    try probe.expect(.resilience, "probe.service.ts", source, &.{});
 }
 
-test "a union written across lines with a leading bar is reported at the bar" {
+test "enum policy allows literal unions across lines" {
     const source =
         \\export type Wave =
         \\  | "left"
         \\  | "right";
         \\
     ;
-    try probe.expect(.resilience, "probe.service.ts", source, &.{
-        "2: This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.",
-    });
+    try probe.expect(.resilience, "probe.service.ts", source, &.{});
 }
 
-test "a union inside a type literal is reported and the alias that holds it is not" {
+test "enum policy allows a literal union inside a type literal" {
     const source =
         \\export type Heading = { readonly turn: "near" | "far" };
         \\
     ;
-    try probe.expect(.resilience, "probe.service.ts", source, &.{
-        "1: This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.",
-    });
+    try probe.expect(.resilience, "probe.service.ts", source, &.{});
 }
 
-test "an unsuffixed module and a declaration file are out of scope" {
+test "enum policy allows literal unions regardless of filename" {
     const source =
         \\export type Wave = "left" | "right";
         \\

@@ -4,7 +4,9 @@ every rule `grimuah check` can report, grouped by the layer that gates it
 
 [README.md](README.md) has the quickstart, [CONCEPTS.md](CONCEPTS.md) defines the surfaces and the dag, and [PHILOSOPHY.md](PHILOSOPHY.md) explains why the rules exist
 
-56 rules ship today: 51 project rules across four configurable layers, plus 5 hygiene rules that run whenever the engine runs
+58 rules ship today: 53 project rules across four configurable layers, plus 5 hygiene rules that run whenever the engine runs
+
+deprecated no-op compatibility IDs appear separately and never report findings
 
 ---
 
@@ -17,6 +19,7 @@ every rule `grimuah check` can report, grouped by the layer that gates it
 - [resilience](#resilience)
 - [behavioural](#behavioural)
 - [hygiene](#hygiene)
+- [deprecated compatibility IDs](#deprecated-compatibility-ids)
 - [turning a single rule off](#turning-a-single-rule-off)
 - [carving a rule out of one boundary](#carving-a-rule-out-of-one-boundary)
 - [listing the rules](#listing-the-rules)
@@ -66,9 +69,11 @@ surface-level readability and naming consistency
 | `lowercase-copy`                 | warn     | user-facing copy in a `.config.ts` starts with a capital letter                                                                |
 | `duplicated-user-facing-copy`    | warn     | a sentence written in three or more files lives once in the owning `.config.ts`, or as a named constant while that config is not yet earned |
 | `repeated-inline-copy`           | warn     | a sentence written twice in one file is declared once as a named constant, or in the owning `.config.ts` once that config is earned |
-| `literal-duplicating-config-value` | warn   | a literal retyping a value the surface's own `.config.ts` declares references the enum member instead                          |
+| `literal-duplicating-config-value` | warn   | a literal retyping a value the owning `.config.ts` declares references the named constant or object member instead                          |
 
-the two copy rules name the owning `.config.ts` only once the file's own vocabulary earns one, as `enum-placement` does
+the two copy rules use the same config gate as `constant-object-placement`
+
+the gate opens at `config_weight >= 4` or when the matching sibling config already exists
 
 [CONCEPTS.md](CONCEPTS.md#innate-members) defines what earns it
 
@@ -81,7 +86,7 @@ graph integrity and surface membership
 | Rule                       | Severity | What it enforces                                                                                                                                    |
 | -------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `config-behaviour`         | warn     | a `.config.ts` declares data, never a function, so behaviour moves to the surface's own module                                                       |
-| `enum-placement`           | warn     | an exported enum in an implementation module moves to the surface's `.config.ts`, once the file's vocabulary earns one                                |
+| `constant-object-placement` | warn    | a named runtime vocabulary moves to its owning `.config.ts` only at `config_weight >= 4` or when the matching sibling config exists |
 | `import-cycle`             | error    | two files that import each other are a cycle, because module initialisation order becomes load-bearing                                              |
 | `redundant-allowed-import` | warn     | an `allowedImports` entry the dag already permits is dead configuration and is deleted                                                               |
 | `stale-exemption`          | warn     | an `exemptions` entry covering no file in the run is reported, so a moved path cannot leave a rule reading as silenced                               |
@@ -114,9 +119,18 @@ change-proofing patterns that prevent codebase fractures over time
 | `any-type`            | error    | the type you mean, including `any[]` and `Array<any>`    |
 | `chained-cast`        | error    | a single cast                                            |
 | `proxy-reexport`      | error    | a direct import from the source module                   |
-| `as-const`            | error    | an enum                                                  |
+| `enum-declaration`    | error    | a const object with `as const` for runtime values, or a type-only literal union for type-only use |
 
 The two absence rules are one idea in two halves: neither `null` nor `undefined` may stand for a value that is not there, in a value position or in a type position, because the type then says nothing about the absence and the check at the call site is where the mistake hides. Model the absence as an `Outcome`, lift a value that may be absent with `fromUndefined` where it enters, and read it with `succeeded`, `getOrElse`, or `matchOutcome`. The one exemption is the pattern file itself: `lib/outcome.ts` has to name `undefined` to lift one into an `Outcome`, and a plain `undefined` in a string, a template, or a comment is not a token and is never reported. A `?` says the same thing without naming the token, which is why the type shape rules below carry four rules for it, one per container the `?` can decorate: `optional-property` reads a member of an object type, `optional-method` reads one whose `?` decorates a call signature, `optional-parameter` reads a parameter, and `optional-class-member` reads a class body, which the type model never walks.
+
+`enum-declaration` rejects executable TypeScript `enum` and `const enum` declarations, including exported and nested declarations.
+Ambient third-party contracts are not executable declarations.
+
+Const objects with `as const` are allowed. The object remains at runtime, while `as const` and type declarations erase.
+`as const` provides type-level readonly properties, not runtime immutability. `Object.freeze` is optional and provides shallow runtime immutability.
+
+Type-only literal unions are allowed. A type-only union does not require a manufactured runtime object.
+The checker targets flag-free, erasable TypeScript. [README.md](README.md#erasable-typescript) explains the Node versions and compiler guard.
 
 ### size and complexity
 
@@ -132,7 +146,6 @@ The two absence rules are one idea in two halves: neither `null` nor `undefined`
 
 | Rule                           | Severity | What it enforces                                                                                    |
 | ------------------------------ | -------- | --------------------------------------------------------------------------------------------------- |
-| `literal-union-enum`           | warn     | a union of two or more string literals becomes a string enum                                        |
 | `optional-property`            | error    | an object type declares no optional property, default it at the boundary or model a discriminated union |
 | `optional-parameter`           | error    | no parameter is optional, give it a default value or model the absence as an `Outcome`               |
 | `optional-method`              | error    | no method is optional, make it required and implemented on every path                                |
@@ -192,6 +205,22 @@ they have no toggle of their own and run whenever the engine runs
 | `prefer-const`      | warn     | a `let` binding that is assigned once becomes a `const`       |
 | `constant-condition` | error   | a condition does not always evaluate to the same value        |
 | `unreachable-code`  | error    | every statement can be reached                                |
+
+---
+
+## deprecated compatibility IDs
+
+The severity column preserves registration metadata for tooling. These entries report no findings.
+
+| ID | Severity | Status | Behavior |
+| --- | --- | --- | --- |
+| `as-const` | error | DEPRECATED NO-OP | accepts existing toggles and exemptions, but reports nothing |
+| `literal-union-enum` | warn | DEPRECATED NO-OP | accepts existing toggles and exemptions, but reports nothing |
+| `enum-placement` | warn | DEPRECATED NO-OP | accepts existing toggles and exemptions, but reports nothing |
+
+These IDs are compatibility entries, not aliases for either new rule.
+Their toggles and exemptions cannot disable `enum-declaration` or `constant-object-placement`.
+Use the new rule ID for its own toggle or exemption.
 
 ---
 
@@ -257,7 +286,9 @@ a carve-out that covers no file in the run is reported by `stale-exemption`, bec
 
 ## listing the rules
 
-`grimuah rules` prints the same list in the terminal, grouped by layer with each rule's name, severity, and the sentence it reports
+`grimuah rules` lists registered rule IDs by layer, with their severity and message.
+The deprecated compatibility IDs remain registered but report no findings.
+They do not count as active checks.
 
 it reads no config, so it answers the same question in every directory
 

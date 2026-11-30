@@ -14,8 +14,6 @@ src/probe/asany-type.ts:1: [resilience] This `any` type bypasses type safety. Wr
 src/probe/asany-type.ts:2: [resilience] This `any` type bypasses type safety. Write the type you mean instead.
 src/probe/asany-union.ts:1: [resilience] 'as any' bypasses type safety entirely; use a proper type instead
 src/probe/asany-union.ts:1: [resilience] This `any` type bypasses type safety. Write the type you mean instead.
-src/probe/asconst-local.ts:1: [resilience] use enum instead of const + as const; enum gives you both value and type in one declaration
-src/probe/asconst.ts:1: [resilience] use enum instead of const + as const; enum gives you both value and type in one declaration
 src/probe/await-in-loop.ts:11: [resilience] This signature hands over a mutable array. Declare it as `readonly T[]` or `ReadonlyArray<T>`.
 src/probe/await-in-loop.ts:17: [resilience] This signature hands over a mutable array. Declare it as `readonly T[]` or `ReadonlyArray<T>`.
 src/probe/await-in-loop.ts:26: [resilience] This signature hands over a mutable array. Declare it as `readonly T[]` or `ReadonlyArray<T>`.
@@ -47,6 +45,7 @@ src/probe/config-declares-data-only.config.ts:12: [structural] This .config.ts f
 src/probe/config-declares-data-only.config.ts:16: [structural] `currentDateKey` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/config-declares-data-only.config.ts:16: [structural] This .config.ts file declares a function. Move the behaviour into the surface's own module.
 src/probe/config-declares-data-only.config.ts:20: [structural] `LocalKey` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
+src/probe/config-declares-data-only.config.ts:6: [resilience] Do not use TypeScript enum declarations. Use a named constant object for runtime values, or a literal union for types.
 src/probe/config-declares-data-only.config.ts:6: [structural] `Message` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/consumer/uses-shared-type.util.ts:8: [structural] `balanceOf` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/c-return-bare.ts:1: [resilience] `f` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
@@ -60,7 +59,6 @@ src/probe/d-as-object-type.ts:1: [resilience] chained 'as' casts bypass type saf
 src/probe/d-as-object-type.ts:1: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
 src/probe/d-as-union.ts:1: [resilience] 'as any' bypasses type safety entirely; use a proper type instead
 src/probe/d-destructure-asconst.ts:1: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
-src/probe/d-destructure-asconst.ts:2: [resilience] use enum instead of const + as const; enum gives you both value and type in one declaration
 src/probe/d-export-brace-multiline.ts:1: [resilience] do not proxy re-export; every export must originate from the file that defines it
 src/probe/d-export-brace-nested.ts:1: [resilience] do not proxy re-export; every export must originate from the file that defines it
 src/probe/d-foo-qualified.ts:1: [resilience] chained 'as' casts bypass type safety; use a single cast only
@@ -76,7 +74,6 @@ src/probe/d-for-parens.ts:4: [resilience] chained 'as' casts bypass type safety;
 src/probe/d-for-parens.ts:4: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
 src/probe/d-for-parens.ts:5: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/d-for-parens.ts:5: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
-src/probe/d-multiline-asconst.ts:1: [resilience] use enum instead of const + as const; enum gives you both value and type in one declaration
 src/probe/d-null-arrow.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/d-null-objectkey.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/d-null-objectkey.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
@@ -124,12 +121,14 @@ src/probe/let-noinit.ts:2: [resilience] do not use let; use const. only let at m
 src/probe/let-typed.ts:2: [hygiene] This let declares a variable that is only assigned once.
 src/probe/let-typed.ts:2: [resilience] do not use let; use const. only let at module-level mutable caches
 src/probe/let-var.ts:2: [resilience] do not use let; use const. only let at module-level mutable caches
+src/probe/literal-duplicating-config-value.config.ts:5: [resilience] Do not use TypeScript enum declarations. Use a named constant object for runtime values, or a literal union for types.
 src/probe/literal-duplicating-config-value.config.ts:5: [structural] `MusicSubcommandName` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
-src/probe/literal-duplicating-config-value.ts:6: [cosmetic] This literal duplicates `MusicSubcommandName.Play`, which the surface's own `.config.ts` already declares. Reference the enum member instead.
-src/probe/literal-duplicating-config-value.ts:7: [cosmetic] This literal duplicates `MusicSubcommandName.Skip`, which the surface's own `.config.ts` already declares. Reference the enum member instead.
+src/probe/literal-duplicating-config-value.ts:6: [cosmetic] This literal duplicates `MusicSubcommandName.Play`, which the surface's own `.config.ts` already declares. Reference the constant member instead.
+src/probe/literal-duplicating-config-value.ts:7: [cosmetic] This literal duplicates `MusicSubcommandName.Skip`, which the surface's own `.config.ts` already declares. Reference the constant member instead.
 src/probe/lowercase-copy.config.ts:12: [structural] `HiddenLabel` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/lowercase-copy.config.ts:14: [cosmetic] This copy starts lowercase. Capitalise the first letter of the sentence.
 src/probe/lowercase-copy.config.ts:14: [structural] `WholeLabel` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
+src/probe/lowercase-copy.config.ts:5: [resilience] Do not use TypeScript enum declarations. Use a named constant object for runtime values, or a literal union for types.
 src/probe/lowercase-copy.config.ts:5: [structural] `LowercaseMessage` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/lowercase-copy.config.ts:6: [cosmetic] This copy starts lowercase. Capitalise the first letter of the sentence.
 src/probe/max-file-lines.ts:1: [resilience] This file is 501 lines long. Split it along the responsibilities its sections already show.
@@ -192,16 +191,12 @@ src/probe/reexport-star.ts:3: [resilience] do not proxy re-export; every export 
 src/probe/reexport.ts:1: [resilience] do not proxy re-export; every export must originate from the file that defines it
 src/probe/renamed-duplicate-body/first.ts:1: [resilience] `isMessageWithId` is a byte-identical body, also declared 2 times across 2 files as isChannelWithId, for example src/probe/renamed-duplicate-body/second.ts. Lift the implementation into one shared declaration and import it from both call sites.
 src/probe/renamed-duplicate-body/second.ts:2: [resilience] `isChannelWithId` is a byte-identical body, also declared 2 times across 2 files as isMessageWithId, for example src/probe/renamed-duplicate-body/first.ts. Lift the implementation into one shared declaration and import it from both call sites.
+src/probe/require-enum-in-config-file.repo.ts:18: [resilience] Do not use TypeScript enum declarations. Use a named constant object for runtime values, or a literal union for types.
 src/probe/require-enum-in-config-file.repo.ts:18: [structural] `AccountFailureReason` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
-src/probe/require-enum-in-config-file.repo.ts:18: [structural] This enum is a configuration constant declared in an implementation module. Move it to the surface's .config.ts file.
+src/probe/require-enum-in-config-file.repo.ts:23: [resilience] Do not use TypeScript enum declarations. Use a named constant object for runtime values, or a literal union for types.
 src/probe/require-enum-over-literal-union.service.ts:12: [structural] `Wave` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
-src/probe/require-enum-over-literal-union.service.ts:13: [resilience] This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.
-src/probe/require-enum-over-literal-union.service.ts:17: [resilience] This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.
-src/probe/require-enum-over-literal-union.service.ts:20: [resilience] This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.
 src/probe/require-enum-over-literal-union.service.ts:20: [structural] `Heading` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
-src/probe/require-enum-over-literal-union.service.ts:22: [resilience] This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.
 src/probe/require-enum-over-literal-union.service.ts:22: [structural] `limit` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
-src/probe/require-enum-over-literal-union.service.ts:24: [resilience] This union of 2 string literals carries no runtime value. Declare a string enum and use its members as the discriminant.
 src/probe/require-enum-over-literal-union.service.ts:24: [structural] `steer` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/shared-type-placement.repo.ts:8: [structural] This type is imported from another directory, so this module's behaviour is coupled to it. Declare it in shared-type-placement.types.ts instead.
 src/probe/sheet.js:1: [resilience] use === instead of == to avoid type coercion bugs

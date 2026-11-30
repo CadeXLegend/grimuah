@@ -99,7 +99,7 @@
         },
         "resilience": {
           "type": "boolean",
-          "description": "change-proofing: enum over magic string, const over let, readonly, dispatch tables, declarative patterns, explicit types, self-documenting names, no proxy re-exports"
+          "description": "change-proofing: constant objects instead of TypeScript enums, const over let, readonly, dispatch tables, declarative patterns, explicit types, self-documenting names, no proxy re-exports"
         },
         "behavioural": {
           "type": "boolean",
@@ -171,7 +171,13 @@
         "as-const": {
           "type": "boolean",
           "default": true,
-          "description": "resilience layer: use enum instead of const + as const; enum gives you both value and type in one declaration"
+          "deprecated": true,
+          "description": "Deprecated no-op compatibility ID for existing toggles and exemptions. Const objects and as const are allowed. This ID does not control enum-declaration."
+        },
+        "enum-declaration": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: Reject non-ambient TypeScript enum and const enum declarations, including exported and nested declarations. Declaration files and ambient declarations are excluded. Type-only literal unions and constant objects are allowed."
         },
         "throw-statement": {
           "type": "boolean",
@@ -256,7 +262,8 @@
         "literal-union-enum": {
           "type": "boolean",
           "default": true,
-          "description": "resilience layer: This union of N string literals carries no runtime value. Declare a string enum and use its members as the discriminant."
+          "deprecated": true,
+          "description": "Deprecated no-op compatibility ID for existing toggles and exemptions. Type-only literal unions are allowed. This ID does not control enum-declaration."
         },
         "optional-property": {
           "type": "boolean",
@@ -306,7 +313,13 @@
         "enum-placement": {
           "type": "boolean",
           "default": true,
-          "description": "structural layer: This enum is a configuration constant declared in an implementation module. Move it to the surface's .config.ts file."
+          "deprecated": true,
+          "description": "Deprecated no-op compatibility ID for existing toggles and exemptions. Enum relocation is no longer checked. This ID controls neither enum-declaration nor constant-object-placement."
+        },
+        "constant-object-placement": {
+          "type": "boolean",
+          "default": true,
+          "description": "structural layer: Move a named constant object from an implementation module to its sibling .config.ts only when the module's config_weight earns that file."
         },
         "import-cycle": {
           "type": "boolean",
@@ -356,7 +369,7 @@
         "literal-duplicating-config-value": {
           "type": "boolean",
           "default": true,
-          "description": "cosmetic layer: This literal duplicates `name`, which the surface's own `.config.ts` already declares. Reference the enum member instead."
+          "description": "cosmetic layer: This literal duplicates `name`, which the surface's own `.config.ts` already declares. Reference the constant member instead."
         },
         "duplicated-computation": {
           "type": "boolean",

@@ -13,7 +13,11 @@ Do not use it to install or scaffold a project (that is the setup skill), to des
 ## Procedure
 1. Place the file before writing it. Every file must sit in a surface declared in `architecture.config.json` and carry a legal suffix for that surface: `.service.ts` in `services`, `.repo.ts` in `db`, `.component.ts` in `components`, `.command.ts` in `commands`, `.util.ts` in `utils`. The innate members are legal in every surface: `.types.ts`, `.config.ts`, `.spec.ts`, and `.regex-patterns.ts` where the surface declares it. A file in a surface directory with a suffix the surface does not declare is a finding, so check the surface's `suffixes` list rather than assuming the convention.
 
-2. Co-locate, never centralize. Surface-owned types live in `<name>.types.ts`, configuration constants and enums in `<name>.config.ts`, test files in `<name>.spec.ts`, regular expressions in `<name>.regex-patterns.ts`, all beside the code that owns them. A config has to earn its file: the rules that point at one count the entries the file would hand it, treat an enum member and a string literal written outside an enum as one entry each, and stay quiet below four, so a constant or two and a small enum stay in the module that reads them. A config the surface already has is the destination either way. A `src/config/`, `src/types/` or `src/models/` directory is a cosmetic finding by name alone. Lift something to a shared location only when a second consumer exists, and then lift it to the shallowest surface both consumers may import.
+2. Co-locate, never centralize. Place surface-owned types in `<name>.types.ts`, tests in `<name>.spec.ts`, and regular expressions in `<name>.regex-patterns.ts`.
+
+   Keep config constants and named runtime vocabularies beside their consumer until a config earns its file. `constant-object-placement` warns only at the existing `config_weight >= 4` threshold or when the matching sibling `.config.ts` exists. That sibling matches the module's stem, not any config in the directory. Otherwise, keep a small vocabulary in its consumer's module.
+
+   A `src/config/`, `src/types/` or `src/models/` directory is a cosmetic finding by name alone. Lift something to a shared location only when a second consumer exists, and then lift it to the shallowest surface both consumers may import.
 
 3. Keep the import direction. A surface may always import from a surface with a lower `dagOrder`, and may import from itself. A shallow surface importing a deeper one, or two surfaces at the same level importing each other, needs the target named in the importer's `allowedImports`. The error prints both `dagOrder` values and the missing entry.
 
@@ -48,13 +52,17 @@ export const parsePayload = (raw: string): Outcome<ParseFailureReason, Payload> 
 | the type you mean                   | `as any`, `any`, `any[]`, `Array<any>`  |
 | one cast                            | a chain of casts                        |
 | an import from the defining module  | a re-export proxy                       |
-| an `enum`                           | `{ ... } as const`                      |
+| a const object with `as const`, or a type-only literal union | executable `enum` or `const enum` |
 
-6. Shape the types the way the resilience layer wants them: `readonly` on every type-literal member, `readonly T[]` or `ReadonlyArray<T>` on parameters, returns and properties, no optional properties, parameters, methods or class members (a `?` says the value may not be there without naming `undefined`; give it a default at the boundary, or take an `Outcome`), and a string enum instead of a union of two or more string literals. Declare exported enums in the surface's `.config.ts`, one enum per config file, once the file's vocabulary would fill one: a small enum beside a constant or two stays where it is, and an enum moves into a config the surface already holds.
+6. Use `readonly` on every type-literal member and `readonly T[]` or `ReadonlyArray<T>` on parameters, returns, and properties. Give optional members and parameters a default or required definition at the boundary, or model absence as an `Outcome`.
+
+   If only a type is needed, keep the type-only literal union. Do not manufacture a runtime object for a type-only union. For named runtime values, use a const object with `as const`. The object remains at runtime, while `as const` and types erase. Use `Object.freeze` only when shallow runtime immutability is useful.
+
+   Pair generated failure vocabularies with same-named derived value types, such as `type Reason = typeof Reason[keyof typeof Reason]`. Preserve exported value and type names, member keys, and member values. In member-specific type positions, use `typeof Reason.Member`, not `Reason.Member`.
 
 7. Stay inside the size limits. Three levels of nesting in a function body, four parameters (a destructured parameter is one slot), 80 lines per function, 500 lines per module, cyclomatic complexity 15. Exceeding any of these is a warning that still prints on a clean run, so read the output rather than the exit code.
 
-8. Name behaviour instead of passing a bare boolean, and replace a chain of three or more branches over one subject with a dispatch table keyed on that subject. Both are warnings, and a `Map` keyed on the payload library's own enum is the usual fix in a bot or backend project.
+8. Name behaviour instead of passing a bare boolean, and replace a chain of three or more branches over one subject with a dispatch table keyed on that subject. Both are warnings. A `Map` can use values from the payload library's existing contract without a local enum declaration.
 
 9. Read the results you ask for. An `Outcome` nobody reads, or a `Promise<boolean>` nobody reads, is a finding: assign it and narrow `succeeded`, or narrow the callee to a `void` result. Add an explicit `LIMIT` to any query that reads a collection and paginate at the caller.
 
@@ -65,6 +73,9 @@ export const parsePayload = (raw: string): Outcome<ParseFailureReason, Payload> 
 12. Run the gate before you claim the work is done: `grimuah check` (or `pnpm check`) and `pnpm typecheck`.
 
 ## Pitfalls
+- `enum-declaration` is a resilience error for executable TypeScript `enum` and `const enum`. Ambient third-party contracts are not executable declarations.
+- `as-const`, `literal-union-enum`, and `enum-placement` are DEPRECATED NO-OP compatibility IDs. Existing toggles and exemptions parse but cannot disable `enum-declaration` or `constant-object-placement`.
+- Generated compiler configs and the repository template compiler config enable `erasableSyntaxOnly: true`. This compiler guard rejects non-erasable TypeScript syntax. The checker targets flag-free code, despite Node 24's optional transform flag, which Node 26 removed.
 - The run has two tiers and they read differently. Pre-pass findings print as `./src/utils/example.util.ts:0: [structural] ...` with a `./` prefix and line 0, and every one of them fails the run whatever its severity. Engine findings print as `src/utils/example.util.ts:4: [resilience] ...` and only the error-severity ones fail the run. So a pre-pass warning is not safe to ignore.
 - Warnings print on a run that still exits 0 and still ends with `grimuah check: clean`, because only error-severity engine findings and pre-pass findings count as violations. Read the printed lines, not just the exit code.
 - `export-without-consumer` fires on a lone exported helper in a file nobody imports yet. Dropping `export` is the fix, not a changed config.

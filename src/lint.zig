@@ -23,7 +23,6 @@ const rules = @import("rules.zig");
 ///     declarations and stay silent
 ///   - findings carry their original severities. errors fail the check, warnings
 ///     do not, and a warnings-only project still prints nothing
-
 pub const Severity = enum { err, warn };
 
 pub const Finding = struct {
@@ -46,7 +45,6 @@ const msg = struct {
     const as_any = "'as any' bypasses type safety entirely; use a proper type instead";
     const chained_cast = "chained 'as' casts bypass type safety; use a single cast only";
     const reexport = "do not proxy re-export; every export must originate from the file that defines it";
-    const as_const = "use enum instead of const + as const; enum gives you both value and type in one declaration";
     const throw_stmt = "do not use throw; all errors must flow through OperationOutcome. see lib/outcome.ts";
     const bare_catch = "do not use bare catch with silent failure; log the error or return an Outcome";
     const silent_catch = "catch block must handle or log the error, not silently discard it";
@@ -239,7 +237,6 @@ pub fn lintContent(
         try checkAsAny(ctx, tokens);
         try checkChainedCast(ctx, tokens);
         try checkReexport(ctx, tokens);
-        try checkAsConst(ctx, tokens);
     }
 
     if (cfg.layers.behavioural) {
@@ -402,26 +399,6 @@ fn checkReexport(ctx: Ctx, tokens: []const Token) !void {
         if (close + 1 >= tokens.len or !isWord(tokens[close + 1], "from")) continue;
 
         try ctx.report(token.line, "resilience", msg.reexport, .err);
-    }
-}
-
-/// `` `const $name = { $members } as const` ``. a type annotation on the name
-/// (`const X: T = { ... } as const`) does not match, a binding pattern
-/// (`const { a } = { ... } as const`) does
-fn checkAsConst(ctx: Ctx, tokens: []const Token) !void {
-    for (tokens, 0..) |token, i| {
-        if (!isWord(token, "const")) continue;
-        if (isMemberAccess(tokens, i)) continue;
-
-        const eq = findDeclaratorEquals(tokens, i + 1) orelse continue;
-        if (eq + 1 >= tokens.len or !isPunct(tokens[eq + 1], "{")) continue;
-
-        const obj_close = matchingBracket(tokens, eq + 1) orelse continue;
-        if (obj_close + 2 >= tokens.len) continue;
-        if (!isWord(tokens[obj_close + 1], "as")) continue;
-        if (!isWord(tokens[obj_close + 2], "const")) continue;
-
-        try ctx.report(token.line, "resilience", msg.as_const, .err);
     }
 }
 
@@ -620,31 +597,6 @@ fn findAsEndingType(tokens: []const Token, start: usize) ?usize {
     return null;
 }
 
-/// `$name = ` in `const $name = ...`, stopping at a type annotation
-fn findDeclaratorEquals(tokens: []const Token, start: usize) ?usize {
-    var depth: usize = 0;
-    var i = start;
-    while (i < tokens.len) : (i += 1) {
-        const token = tokens[i];
-        if (token.kind != .punct) continue;
-        const text = token.text;
-        if (std.mem.eql(u8, text, "(") or std.mem.eql(u8, text, "[") or std.mem.eql(u8, text, "{")) {
-            depth += 1;
-            continue;
-        }
-        if (std.mem.eql(u8, text, ")") or std.mem.eql(u8, text, "]") or std.mem.eql(u8, text, "}")) {
-            if (depth == 0) return null;
-            depth -= 1;
-            continue;
-        }
-        if (depth != 0) continue;
-        if (std.mem.eql(u8, text, ":")) return null;
-        if (std.mem.eql(u8, text, "=")) return i;
-        if (std.mem.eql(u8, text, ";")) return null;
-    }
-    return null;
-}
-
 const StringSet = struct {
     items: []const []const u8,
 
@@ -663,9 +615,9 @@ const type_terminators = StringSet{ .items = &.{
 
 /// keywords that can never appear inside a type, so they end it too
 const type_stop_keywords = StringSet{ .items = &.{
-    "const",  "let",   "var",    "return", "if",      "else",   "for",  "while", "do",
-    "switch", "case",  "throw",  "try",    "catch",   "finally", "new", "class", "function",
-    "import", "export", "await", "yield",  "break",   "continue", "enum", "interface", "namespace",
+    "const",  "let",    "var",   "return", "if",    "else",     "for",  "while",     "do",
+    "switch", "case",   "throw", "try",    "catch", "finally",  "new",  "class",     "function",
+    "import", "export", "await", "yield",  "break", "continue", "enum", "interface", "namespace",
 } };
 
 // ---------------------------------------------------------------------------
@@ -1046,11 +998,11 @@ fn canEndExpression(text: []const u8) bool {
 
 /// longest match first, so `===` never becomes `==` + `=`
 const punctuation = [_][]const u8{
-    ">>>=", "===", "!==", "**=", "&&=", "||=", "??=", "...", ">>>", "==",  "!=",
-    "<=",   ">=",  "&&",  "||",  "??",  "?.",  "++",  "--",  "+=",  "-=",  "*=",
-    "/=",   "%=",  "<<=", ">>=", "**",  "=>",  "|=",  "&=",  "^=",  "<<",  ">>",
-    "(",    ")",   "{",   "}",   "[",   "]",   ";",   ",",   ":",   "?",   ".",
-    "=",    "+",   "-",   "*",   "/",   "%",   "<",   ">",   "!",   "~",   "&",
+    ">>>=", "===", "!==", "**=", "&&=", "||=", "??=", "...", ">>>", "==", "!=",
+    "<=",   ">=",  "&&",  "||",  "??",  "?.",  "++",  "--",  "+=",  "-=", "*=",
+    "/=",   "%=",  "<<=", ">>=", "**",  "=>",  "|=",  "&=",  "^=",  "<<", ">>",
+    "(",    ")",   "{",   "}",   "[",   "]",   ";",   ",",   ":",   "?",  ".",
+    "=",    "+",   "-",   "*",   "/",   "%",   "<",   ">",   "!",   "~",  "&",
     "|",    "^",   "@",   "#",
 };
 
@@ -1222,16 +1174,23 @@ test "proxy re-exports are flagged, a local export and a type export are not" {
     try expectCount(a, "const a = 1;\nexport { a };\n", msg.reexport, 0);
 }
 
-test "const as const needs an object literal initializer" {
-    const a = testing.allocator;
-    try expectCount(a, "export const X = { a: 1 } as const;\n", msg.as_const, 1);
-    try expectCount(a, "export const X = {\n  a: 1,\n} as const;\n", msg.as_const, 1);
-    try expectCount(a, "const q = { a: 1 } as const;\n", msg.as_const, 1);
-    try expectCount(a, "export const f = (o: { a: number }): void => {\n  const { a } = { a: 1 } as const;\n};\n", msg.as_const, 1);
-    try expectCount(a, "export const X: Record<string, number> = { a: 1 } as const;\n", msg.as_const, 0);
-    try expectCount(a, "export const Y = 1 as const;\n", msg.as_const, 0);
-    try expectCount(a, "export const W = [1, 2] as const;\n", msg.as_const, 0);
-    try expectCount(a, "export const Z = { a: { b: 1 } as const };\n", msg.as_const, 0);
+test "enum policy retires the legacy as-const rule" {
+    const sources = [_][]const u8{
+        "export const X = { a: 1 } as const;\n",
+        "export const X = {\n  a: 1,\n} as const;\n",
+        "const q = { a: 1 } as const;\n",
+        "export const f = (o: { a: number }): void => {\n  const { a } = { a: 1 } as const;\n};\n",
+        "export const X: Record<string, number> = { a: 1 } as const;\n",
+        "export const Y = 1 as const;\n",
+        "export const W = [1, 2] as const;\n",
+        "export const Z = { a: { b: 1 } as const };\n",
+        "export const Frozen = Object.freeze({ a: 1 } as const);\n",
+    };
+    for (sources) |source| {
+        const findings = try lintTest(testing.allocator, source);
+        defer freeFindings(testing.allocator, findings);
+        try testing.expectEqual(@as(usize, 0), findings.len);
+    }
 }
 
 test "throw statements are flagged, property names are not" {

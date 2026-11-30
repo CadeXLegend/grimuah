@@ -38,6 +38,7 @@ Do not use it for an existing TypeScript repo that must adopt grimuah, that is t
 9. Verify the install before writing code: `grimuah rules` prints the rule table, which proves the binary runs.
 
 ## Pitfalls
+- The generated `tsconfig.json` enables `erasableSyntaxOnly: true`. This compiler guard rejects non-erasable syntax, including executable TypeScript enums. Generated failure vocabularies use frozen const objects paired with same-named derived value types.
 - `grimuah check` in a directory with no `architecture.config.json` prints that it could not load the config and tells you to scaffold, it does not lint anything else.
 - The `default` preset has no `rootLib`, so it has no `lib` surface and no `lib/outcome.ts`. A project that wants the outcome pattern needs a preset with `rootLib` enabled, or an added surface.
 - `grimuah add` writes `// TODO: implement` as the example file body. A surface left with only that file still fails the singleton check, and the comment is not a plan.
