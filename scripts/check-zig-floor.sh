@@ -4,7 +4,7 @@
 # files and fails when they disagree, naming the version each one carries
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 declared=$(sed -n 's/.*minimum_zig_version *= *"\([^"]*\)".*/\1/p' build.zig.zon | sed -n '1p')
 matrix_floor=$(sed -n 's/^ *zig: *\[\(.*\)\].*$/\1/p' .github/workflows/build.yaml \

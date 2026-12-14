@@ -10,6 +10,8 @@
 # stdout when it is run by hand
 set -euo pipefail
 
+cd "$(dirname "$0")/.." || exit 1
+
 emit() {
   if [ -n "${GITHUB_OUTPUT:-}" ]; then printf '%s\n' "$1" >> "$GITHUB_OUTPUT"; else printf '%s\n' "$1"; fi
 }

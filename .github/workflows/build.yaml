@@ -26,7 +26,7 @@ jobs:
       # two files, so they are compared before either is trusted and before the
       # toolchain is fetched
       - name: zig version floor matches the matrix
-        run: bash .husky/check-zig-floor.sh
+        run: bash scripts/check-zig-floor.sh
 
       - uses: mlugg/setup-zig@v2
         with:
@@ -38,7 +38,7 @@ jobs:
       # build instead of a green one with the file quietly repaired
       - name: rule docs are current
         run: |
-          bash ./rule-docs.sh
+          bash scripts/rule-docs.sh
           git diff --exit-code -- RULES.md README.md
 
       - name: formatting
@@ -77,10 +77,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: end to end
-        run: bash test-e2e.sh
+        run: bash scripts/test-e2e.sh
 
       - name: no em dashes in src
-        run: bash .husky/check-em-dash.sh
+        run: bash scripts/check-em-dash.sh
 
       # `src/templates/` is the exception to the zig-only rule, because those
       # files are the typescript every scaffolded project is handed: the

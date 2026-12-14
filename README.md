@@ -207,7 +207,7 @@ zig build test
 zig build
 pnpm typecheck
 pnpm test
-bash rule-docs.sh
+bash scripts/rule-docs.sh
 ```
 
 The end-to-end checks run the generated TypeScript without transformation flags.

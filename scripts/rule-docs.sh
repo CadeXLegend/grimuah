@@ -11,7 +11,7 @@
 # the name and the severity of each row are what the gate reads, because the prose
 # is the only part of a row that the table cannot check
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.." || exit 1
 
 # one parse, read four ways below: the shipped rules as `name<TAB>layer<TAB>severity`
 # an entry declares `.name`, then `.layer`, then `.severity`, so the pair is printed

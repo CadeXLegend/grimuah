@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # regenerate examples/ from scratch
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.." || exit 1
 rm -rf examples
 mkdir examples
 for preset in $(ls src/preset_data/*.json | xargs -n1 basename -s .json); do

@@ -34,7 +34,7 @@ the path is relative to the scaffolded project, so the canonical corpus rows rea
     bash tests/oracle/check.sh            # compare against the fixtures
     bash tests/oracle/check.sh --record   # rewrite the fixtures
 
-`test-e2e.sh` runs the compare mode, so the e2e suite is the gate
+`scripts/test-e2e.sh` runs the compare mode, so the e2e suite is the gate
 the script scaffolds a `grimuah init --preset default` project per corpus, copies
 the fixtures in, and diffs the rows
 
@@ -58,7 +58,7 @@ lint-corpus harness deleting the scaffold's three surface directories, and
 the file-level rules in `src/rules/structural.zig`, which read a path and a tree
 rather than the project: `src/<surface>:0:` and
 `src/probe/config-declares-data-only.config.ts:12:` are both rows
-`test-e2e.sh` covers those cases, and no oracle ever covered them here: the
+`scripts/test-e2e.sh` covers those cases, and no oracle ever covered them here: the
 structural rules are CLI passes, not GritQL, so biome was never their oracle
 line numbers are part of a row, so the same finding reported on a different line
 is a diff

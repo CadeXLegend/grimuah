@@ -40,7 +40,7 @@ jobs:
       # commits are docs, chore, ci or a merge releases nothing
       - name: decide the version
         id: decide
-        run: bash ./release-version.sh
+        run: bash scripts/release-version.sh
 
       # the decided values reach the shell through `env` rather than through
       # `${{ }}` in the script body, so nothing a commit message influences is
@@ -93,11 +93,11 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-          - { os: ubuntu-latest, name: linux-x86_64 }
-          - { os: macos-latest, name: macos-arm64 }
+          - {os: ubuntu-latest, name: linux-x86_64}
+          - {os: macos-latest, name: macos-arm64}
         build:
-          - { optimize: ReleaseSafe, suffix: release-safe }
-          - { optimize: ReleaseSmall, suffix: release-small }
+          - {optimize: ReleaseSafe, suffix: release-safe}
+          - {optimize: ReleaseSmall, suffix: release-small}
     runs-on: ${{ matrix.platform.os }}
     steps:
       - uses: actions/checkout@v7

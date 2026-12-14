@@ -4,8 +4,8 @@
 # 60+ checks across init/check/add/remove/upgrade/layers/skills/oracle
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-GRIMUAH="${GRIMUAH:-$SCRIPT_DIR/zig-out/bin/grimuah}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GRIMUAH="${GRIMUAH:-$ROOT/zig-out/bin/grimuah}"
 TMPDIR="$(mktemp -d /tmp/grimuah-e2e-XXXXXXXX)"
 P1="$TMPDIR/p1"
 PASS=0; FAIL=0
@@ -174,14 +174,14 @@ const reasons: readonly [ArrayFailureReason, OperationFailureReason, InputFailur
 ];
 export const invalidJson: JsonParseFailureReason = reasons[4];
 TS
-if "$SCRIPT_DIR/node_modules/.bin/tsc" --project "$TMPDIR/p3/tsconfig.reason-types.json" > "$TMPDIR/reason-types.log" 2>&1; then
+if "$ROOT/node_modules/.bin/tsc" --project "$TMPDIR/p3/tsconfig.reason-types.json" > "$TMPDIR/reason-types.log" 2>&1; then
   ok "const vocabulary: all five names retain value and type imports"
 else
   fail "const vocabulary: generated value and type names changed"
   tail -20 "$TMPDIR/reason-types.log"
 fi
 printf '\nArrayFailureReason.EmptyArray = "changed";\nconst invalid: ArrayFailureReason = "not-a-reason";\n' >> "$TMPDIR/p3/lib/reason-types.ts"
-if "$SCRIPT_DIR/node_modules/.bin/tsc" --project "$TMPDIR/p3/tsconfig.reason-types.json" > "$TMPDIR/reason-types-negative.log" 2>&1; then
+if "$ROOT/node_modules/.bin/tsc" --project "$TMPDIR/p3/tsconfig.reason-types.json" > "$TMPDIR/reason-types-negative.log" 2>&1; then
   fail "const vocabulary: compiler accepted invalid mutation and reason"
 elif grep -q 'TS2540' "$TMPDIR/reason-types-negative.log" && grep -q 'TS2322' "$TMPDIR/reason-types-negative.log"; then
   ok "const vocabulary: compiler rejects mutation and unknown reasons"
@@ -194,7 +194,7 @@ rm "$TMPDIR/p3/lib/reason-types.ts" "$TMPDIR/p3/tsconfig.reason-types.json"
 for preset in default webapp cli backend bot; do
   generated="$TMPDIR/erasable-$preset"
   "$GRIMUAH" init "$generated" --preset "$preset" 2>/dev/null <<< ""
-  if "$SCRIPT_DIR/node_modules/.bin/tsc" --project "$generated/tsconfig.json" > "$TMPDIR/typecheck-$preset.log" 2>&1; then
+  if "$ROOT/node_modules/.bin/tsc" --project "$generated/tsconfig.json" > "$TMPDIR/typecheck-$preset.log" 2>&1; then
     ok "erasable TypeScript: $preset scaffold typechecks"
   else
     fail "erasable TypeScript: $preset scaffold does not typecheck"
@@ -373,7 +373,7 @@ cd "$TMPDIR"
 # nobody can turn off. the schema lists the same set, so the two count against
 # each other rather than against a number that goes stale
 listed=$("$GRIMUAH" rules 2>&1 | grep -cE '^  [a-z][a-z-]+ +[a-z]+ +')
-schema_rows=$(jq '.properties.rules.properties | length' "$SCRIPT_DIR/src/architecture.schema.json")
+schema_rows=$(jq '.properties.rules.properties | length' "$ROOT/src/architecture.schema.json")
 test "$listed" -eq "$schema_rows" && ok "rules: lists all $listed rules" || fail "rules: listed $listed of $schema_rows rows"
 
 # ── 28. skills ──
@@ -381,12 +381,12 @@ test "$listed" -eq "$schema_rows" && ok "rules: lists all $listed rules" || fail
 # the repository carries. the count comes off the tree rather than a number, so a
 # skill added to skills/ and not embedded fails here
 cd "$TMPDIR"
-shipped=$(find "$SCRIPT_DIR/skills" -mindepth 2 -name SKILL.md | wc -l | tr -d ' ')
+shipped=$(find "$ROOT/skills" -mindepth 2 -name SKILL.md | wc -l | tr -d ' ')
 listed=$("$GRIMUAH" skills list 2>&1 | grep -cE '^  grimuah-[a-z-]+$' || true)
 test "$listed" -eq "$shipped" && ok "skills: lists all $shipped skills" || fail "skills: listed $listed of $shipped"
 
 unlisted=0
-for skill_dir in "$SCRIPT_DIR"/skills/*/; do
+for skill_dir in "$ROOT"/skills/*/; do
   skill_name=$(basename "$skill_dir")
   "$GRIMUAH" skills list 2>&1 | grep -q "^  $skill_name$" || unlisted=1
 done
@@ -396,7 +396,7 @@ test "$unlisted" -eq 0 && ok "skills: every folder is listed" || fail "skills: a
 test "$(find "$TMPDIR/.agents/skills" -name SKILL.md | wc -l | tr -d ' ')" -eq "$shipped" && ok "skills install: writes every skill" || fail "skills install: wrong file count"
 
 identical=0
-for skill_dir in "$SCRIPT_DIR"/skills/*/; do
+for skill_dir in "$ROOT"/skills/*/; do
   skill_name=$(basename "$skill_dir")
   cmp -s "$skill_dir/SKILL.md" "$TMPDIR/.agents/skills/$skill_name/SKILL.md" || identical=1
 done
@@ -407,7 +407,7 @@ printf 'hand edited\n' > "$TMPDIR/.agents/skills/grimuah-setup/SKILL.md"
 "$GRIMUAH" skills install >/dev/null 2>&1 || true
 grep -q "hand edited" "$TMPDIR/.agents/skills/grimuah-setup/SKILL.md" && ok "skills install: kept the hand edit" || fail "skills install: lost the hand edit"
 "$GRIMUAH" skills install --force >/dev/null 2>&1 || true
-cmp -s "$SCRIPT_DIR/skills/grimuah-setup/SKILL.md" "$TMPDIR/.agents/skills/grimuah-setup/SKILL.md" && ok "skills install --force: rewrote the edit" || fail "skills install --force: left the edit"
+cmp -s "$ROOT/skills/grimuah-setup/SKILL.md" "$TMPDIR/.agents/skills/grimuah-setup/SKILL.md" && ok "skills install --force: rewrote the edit" || fail "skills install --force: left the edit"
 
 "$GRIMUAH" skills install grimuah-setup --path vendor/skills >/dev/null 2>&1 || true
 test -f "$TMPDIR/vendor/skills/grimuah-setup/SKILL.md" && ok "skills install --path: honoured" || fail "skills install --path: ignored"
@@ -416,13 +416,13 @@ if "$GRIMUAH" skills install no-such-skill >/dev/null 2>&1; then fail "skills in
 # ── 28b. patterns keep a copy of the shipped outcome template ──
 # the example imports a real `lib/outcome.ts` instead of reaching into
 # src/templates, so the copy has to be the template byte for byte
-diff -q "$SCRIPT_DIR/src/templates/outcome.ts" "$SCRIPT_DIR/patterns/lib/outcome.ts" >/dev/null \
+diff -q "$ROOT/src/templates/outcome.ts" "$ROOT/patterns/lib/outcome.ts" >/dev/null \
   && ok "patterns: outcome copy matches the template" \
   || fail "patterns: outcome copy drifted from src/templates/outcome.ts"
 
 # ── 29. frozen oracle ──
 oracle_log="$TMPDIR/oracle.log"
-if bash "$SCRIPT_DIR/tests/oracle/check.sh" >"$oracle_log" 2>&1; then
+if bash "$ROOT/tests/oracle/check.sh" >"$oracle_log" 2>&1; then
   ok "frozen oracle: corpus findings unchanged"
 else
   fail "frozen oracle: corpus findings changed"

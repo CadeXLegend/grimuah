@@ -13,20 +13,20 @@ set -e
 # the matrix floor in `.github/workflows/build.yml` and `minimum_zig_version` in
 # `build.zig.zon` are one claim written twice, so they are compared before a
 # commit that moved one of them leaves the other behind
-bash .husky/check-zig-floor.sh
+bash scripts/check-zig-floor.sh
 
 # RULES.md is kept in step with the rule table here: the counts it states are
 # derived and rewritten, then the hand-written rows are gated against the rules
 # the engine actually ships, and the hook is what re-stages the rewritten lines
-bash ./rule-docs.sh
+bash scripts/rule-docs.sh
 git add -- RULES.md README.md
 
 zig fmt --check build.zig src
 
 zig build
 zig build test
-bash test-e2e.sh
-bash .husky/check-em-dash.sh
+bash scripts/test-e2e.sh
+bash scripts/check-em-dash.sh
 
 # `src/templates/` is the exception to the zig-only rule, because those files are
 # the TypeScript every scaffolded project is handed: the compiler reads them here
