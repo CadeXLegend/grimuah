@@ -9,11 +9,11 @@ src/probe/asany-arr.ts:3: [resilience] 'as any' bypasses type safety entirely; u
 src/probe/asany-arr.ts:3: [resilience] This signature hands over a mutable array. Declare it as `readonly T[]` or `ReadonlyArray<T>`.
 src/probe/asany-param.ts:1: [resilience] This `any` type bypasses type safety. Write the type you mean instead.
 src/probe/asany-param.ts:1: [resilience] This `any` type bypasses type safety. Write the type you mean instead.
-src/probe/asany.ts:1: [resilience] 'as any' bypasses type safety entirely; use a proper type instead
 src/probe/asany-type.ts:1: [resilience] This `any` type bypasses type safety. Write the type you mean instead.
 src/probe/asany-type.ts:2: [resilience] This `any` type bypasses type safety. Write the type you mean instead.
 src/probe/asany-union.ts:1: [resilience] 'as any' bypasses type safety entirely; use a proper type instead
 src/probe/asany-union.ts:1: [resilience] This `any` type bypasses type safety. Write the type you mean instead.
+src/probe/asany.ts:1: [resilience] 'as any' bypasses type safety entirely; use a proper type instead
 src/probe/await-in-loop.ts:11: [resilience] This signature hands over a mutable array. Declare it as `readonly T[]` or `ReadonlyArray<T>`.
 src/probe/await-in-loop.ts:17: [resilience] This signature hands over a mutable array. Declare it as `readonly T[]` or `ReadonlyArray<T>`.
 src/probe/await-in-loop.ts:26: [resilience] This signature hands over a mutable array. Declare it as `readonly T[]` or `ReadonlyArray<T>`.
@@ -22,41 +22,41 @@ src/probe/await-in-loop.ts:5: [resilience] This signature hands over a mutable a
 src/probe/await-in-loop.ts:6: [behavioural] This loop awaits inside its body, so every iteration runs in sequence. Map the items to promises and await Promise.all once.
 src/probe/barecatch-comment.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/barecatch-comment.ts:4: [behavioural] do not use bare catch with silent failure; log the error or return an Outcome
-src/probe/barecatch.ts:1: [resilience] `f` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
-src/probe/barecatch.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
-src/probe/barecatch.ts:4: [behavioural] do not use bare catch with silent failure; log the error or return an Outcome
 src/probe/barecatch-ws.ts:1: [resilience] `f` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
 src/probe/barecatch-ws.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/barecatch-ws.ts:4: [behavioural] do not use bare catch with silent failure; log the error or return an Outcome
+src/probe/barecatch.ts:1: [resilience] `f` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
+src/probe/barecatch.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
+src/probe/barecatch.ts:4: [behavioural] do not use bare catch with silent failure; log the error or return an Outcome
 src/probe/boolean-flag-argument.ts:5: [resilience] This call passes a bare boolean literal. Name the behaviour instead, or pass a named enum value.
 src/probe/boolean-flag-argument.ts:7: [resilience] This call passes a bare boolean literal. Name the behaviour instead, or pass a named enum value.
 src/probe/c-both-catch.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/c-both-catch.ts:4: [hygiene] This variable e is unused.
 src/probe/c-comment-only-bound.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/c-comment-only-bound.ts:4: [hygiene] This variable e is unused.
-src/probe/chained-paren.ts:1: [resilience] chained 'as' casts bypass type safety; use a single cast only
-src/probe/chained.ts:1: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/c-nested-empty.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/c-nested-empty.ts:7: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/c-nested-empty.ts:7: [behavioural] do not use bare catch with silent failure; log the error or return an Outcome
+src/probe/c-return-bare.ts:1: [resilience] `f` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
+src/probe/c-throw-noval.ts:5: [behavioural] do not use throw; all errors must flow through `Outcome`. see lib/outcome.ts
+src/probe/chained-paren.ts:1: [resilience] chained 'as' casts bypass type safety; use a single cast only
+src/probe/chained.ts:1: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/config-declares-data-only.config.ts:10: [structural] `Key` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
-src/probe/config-declares-data-only.config.ts:12: [structural] `buildKey` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/config-declares-data-only.config.ts:12: [structural] This .config.ts file declares a function. Move the behaviour into the surface's own module.
-src/probe/config-declares-data-only.config.ts:16: [structural] `currentDateKey` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
+src/probe/config-declares-data-only.config.ts:12: [structural] `buildKey` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/config-declares-data-only.config.ts:16: [structural] This .config.ts file declares a function. Move the behaviour into the surface's own module.
+src/probe/config-declares-data-only.config.ts:16: [structural] `currentDateKey` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/config-declares-data-only.config.ts:20: [structural] `LocalKey` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/config-declares-data-only.config.ts:6: [resilience] Do not use TypeScript enum declarations. Use a named constant object for runtime values, or a literal union for types.
 src/probe/config-declares-data-only.config.ts:6: [structural] `Message` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/consumer/uses-shared-type.util.ts:8: [structural] `balanceOf` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
-src/probe/c-return-bare.ts:1: [resilience] `f` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
-src/probe/c-throw-noval.ts:5: [behavioural] do not use throw; all errors must flow through `Outcome`. see lib/outcome.ts
 src/probe/cyclomatic-complexity.ts:5: [resilience] This function has a cyclomatic complexity of 18. Extract each decision into a named predicate or a lookup.
 src/probe/d-as-generic.ts:2: [resilience] 'as any' bypasses type safety entirely; use a proper type instead
 src/probe/d-as-generic.ts:2: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/d-as-newline.ts:2: [hygiene] This variable b is unused.
 src/probe/d-as-newline.ts:3: [resilience] chained 'as' casts bypass type safety; use a single cast only
-src/probe/d-as-object-type.ts:1: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/d-as-object-type.ts:1: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
+src/probe/d-as-object-type.ts:1: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/d-as-union.ts:1: [resilience] 'as any' bypasses type safety entirely; use a proper type instead
 src/probe/d-destructure-asconst.ts:1: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
 src/probe/d-export-brace-multiline.ts:1: [resilience] do not proxy re-export; every export must originate from the file that defines it
@@ -68,12 +68,12 @@ src/probe/d-for-nested.ts:3: [resilience] do not use imperative for loops; use m
 src/probe/d-for-nested.ts:3: [resilience] do not use let; use const. only let at module-level mutable caches
 src/probe/d-for-obj.ts:2: [resilience] This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.
 src/probe/d-for-parens.ts:2: [resilience] do not use imperative for loops; use map, filter, reduce, or for..of instead
-src/probe/d-for-parens.ts:3: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/d-for-parens.ts:3: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
-src/probe/d-for-parens.ts:4: [resilience] chained 'as' casts bypass type safety; use a single cast only
+src/probe/d-for-parens.ts:3: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/d-for-parens.ts:4: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
-src/probe/d-for-parens.ts:5: [resilience] chained 'as' casts bypass type safety; use a single cast only
+src/probe/d-for-parens.ts:4: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/d-for-parens.ts:5: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
+src/probe/d-for-parens.ts:5: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/d-null-arrow.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/d-null-objectkey.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/d-null-objectkey.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
@@ -81,18 +81,18 @@ src/probe/d-null-objectkey.ts:2: [resilience] do not use null; use undefined, or
 src/probe/d-throw-chain.ts:1: [resilience] This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.
 src/probe/d-throw-cond.ts:2: [behavioural] do not use throw; all errors must flow through `Outcome`. see lib/outcome.ts
 src/probe/d-two-as.ts:1: [resilience] chained 'as' casts bypass type safety; use a single cast only
+src/probe/duplicate-function-body/first.ts:1: [resilience] `spreadOf` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
+src/probe/duplicate-function-body/second.ts:2: [resilience] `spreadOf` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
 src/probe/duplicated-computation/first.ts:2: [resilience] This computation `remainder .slice(separatorIndex + 1)` is written in 1 other file. Extract it into a shared function both call sites import.
 src/probe/duplicated-computation/second.ts:2: [resilience] This computation `remainder .slice(separatorIndex + 1)` is written in 1 other file. Extract it into a shared function both call sites import.
 src/probe/duplicated-user-facing-copy/first.ts:6: [cosmetic] This sentence is written in three or more files. Declare it once as a named constant the other files import, or lift it to the shared module when several surfaces need it.
 src/probe/duplicated-user-facing-copy/second.ts:5: [cosmetic] This sentence is written in three or more files. Declare it once as a named constant the other files import, or lift it to the shared module when several surfaces need it.
 src/probe/duplicated-user-facing-copy/third.ts:5: [cosmetic] This sentence is written in three or more files. Declare it once as a named constant the other files import, or lift it to the shared module when several surfaces need it.
-src/probe/duplicate-function-body/first.ts:1: [resilience] `spreadOf` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
-src/probe/duplicate-function-body/second.ts:2: [resilience] `spreadOf` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
+src/probe/e-return-in-string.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/emdash-comment.ts:1: [cosmetic] do not use em-dashes; use commas, colons, or sentence breaks instead
 src/probe/emdash-string.ts:1: [cosmetic] do not use em-dashes; use commas, colons, or sentence breaks instead
 src/probe/emdash-template.ts:1: [cosmetic] do not use em-dashes; use commas, colons, or sentence breaks instead
 src/probe/eq-double.ts:1: [resilience] use === instead of == to avoid type coercion bugs
-src/probe/e-return-in-string.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/for-cstyle.ts:2: [resilience] do not use let; use const. only let at module-level mutable caches
 src/probe/for-cstyle.ts:3: [resilience] do not use imperative for loops; use map, filter, reduce, or for..of instead
 src/probe/for-cstyle.ts:3: [resilience] do not use let; use const. only let at module-level mutable caches
@@ -167,13 +167,13 @@ src/probe/no-unread-scalar-result.ts:24: [resilience] This `undefined` names an 
 src/probe/no-unread-scalar-result.ts:28: [behavioural] This call's declared result is a bare boolean or number and nothing reads it, so the failure channel exists only in the signature. Read the result and act on it, or narrow the callee to a `void` result.
 src/probe/no-unread-scalar-result.ts:29: [behavioural] This call's declared result is a bare boolean or number and nothing reads it, so the failure channel exists only in the signature. Read the result and act on it, or narrow the callee to a `void` result.
 src/probe/no-unread-scalar-result.ts:31: [behavioural] This call's declared result is a bare boolean or number and nothing reads it, so the failure channel exists only in the signature. Read the result and act on it, or narrow the callee to a `void` result.
-src/probe/null-nested.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
-src/probe/null-nested.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/null-nested.ts:1: [resilience] This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.
+src/probe/null-nested.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
+src/probe/null-nested.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/null-prop.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/null-prop.ts:2: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
-src/probe/null-type.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/null-type.ts:1: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
+src/probe/null-type.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/readonly-collection-signatures.ts:11: [resilience] This signature hands over a mutable array. Declare it as `readonly T[]` or `ReadonlyArray<T>`.
 src/probe/readonly-collection-signatures.ts:12: [resilience] This signature hands over a mutable array. Declare it as `readonly T[]` or `ReadonlyArray<T>`.
 src/probe/readonly-collection-signatures.ts:15: [resilience] This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.

@@ -241,7 +241,8 @@ printf 'export const f = (): number => {\n  let x = 1;\n  return x;\n};\n' > "$P
 achk | grep -q "do not use let" && ok "grimuah check: catches let" || fail "grimuah check: missed let"
 printf 'export const g = (x: number): number => {\n  switch (x) {\n    case 1: return 1;\n    default: return 0;\n  }\n};\n' > "$P1/src/utils/switch.util.ts"
 achk | grep -q "do not use switch" && ok "grimuah check: catches switch" || fail "grimuah check: missed switch"
-printf 'export const s = "a %s b";\n' $'\u2014' > "$P1/src/utils/emdash.util.ts"
+# byte escapes, because $'\u2014' only encodes UTF-8 when the runner's locale does
+printf 'export const s = "a %s b";\n' $'\xe2\x80\x94' > "$P1/src/utils/emdash.util.ts"
 achk | grep -q "do not use em-dashes" && ok "grimuah check: catches em-dash" || fail "grimuah check: missed em-dash"
 rm -f "$P1/src/utils/let.util.ts" "$P1/src/utils/switch.util.ts" "$P1/src/utils/emdash.util.ts"
 achk | grep -q "grimuah check: clean" && ok "grimuah check: clean again after the three rules" || fail "grimuah check: not clean after cleanup"
