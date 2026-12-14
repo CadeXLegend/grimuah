@@ -33,9 +33,9 @@ a violation reads like this
 grimuah check: 1 violation(s) found
 ```
 
-the folder named `utils` sits at the shallow end of the graph, and the import it just made points deeper. the fix is an `allowedImports` entry if the edge is real, or moving the code if it is not
+the fix is an `allowedImports` entry, or moving the code
 
-one surface of a real config looks like this, and [examples/architecture-configs/](examples/architecture-configs/) has the rest as complete files
+one surface of a config
 
 ```json
 {
@@ -49,7 +49,9 @@ one surface of a real config looks like this, and [examples/architecture-configs
 }
 ```
 
-on top of the graph sits a rule engine: no `null` standing in for a value that is not there, no `switch` statement, no `let`, no `any`, no chained cast, no duplicated function body, plus limits on file size, nesting and optional members
+the whole files are in [examples/architecture-configs/](examples/architecture-configs/)
+
+the rule engine adds these: no `null` or `undefined` literal, no `switch` statement, no `let`, no `any`, no chained cast, no duplicated function body, plus limits on file size, nesting and optional members
 
 [CONCEPTS.md](CONCEPTS.md) is the mental model, and [RULES.md](RULES.md) lists every rule with its severity
 
@@ -95,7 +97,7 @@ cd my-project
 pnpm install
 ```
 
-`init` and `summon` are the same command, so pick whichever flavour you like
+`init` and `summon` are the same command
 
 it writes the folder structure, `architecture.config.json`, `architecture.schema.json`, `tsconfig.json`, `package.json`, `.gitignore`, and the husky pre-commit hooks
 
@@ -114,7 +116,7 @@ grimuah upgrade      # sync to the closest preset
 
 a scaffolded project runs the same check through `pnpm check`
 
-`grimuah check` needs no subprocess and no other linter, so it is the only lint step a project needs
+`grimuah check` needs no subprocess and no other linter
 
 [COMMANDS.md](COMMANDS.md) documents every command, its flags and what it writes
 
@@ -126,8 +128,8 @@ a scaffolded project runs the same check through `pnpm check`
 | [PRESETS.md](PRESETS.md) | the five preset graphs and the interactive refinement |
 | [CONCEPTS.md](CONCEPTS.md) | identity, surfaces, innate members, the dag, the config file, and the two enforcement tiers |
 | [RULES.md](RULES.md) | every rule, grouped by layer, with its severity, plus how to turn a single rule off |
-| [PHILOSOPHY.md](PHILOSOPHY.md) | why the rules exist and what the generator optimises for |
-| [examples/](examples/) | complete configs, a worked surface, and the generated preset scaffolds |
+| [PHILOSOPHY.md](PHILOSOPHY.md) | why the rules exist |
+| [examples/](examples/) | complete configs and a worked surface |
 
 ## license
 

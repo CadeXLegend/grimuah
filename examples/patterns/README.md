@@ -1,7 +1,5 @@
 # patterns
 
-examples of each pattern illustrated in its residents
-
 read `services/` in order, since it holds every resident type one surface can carry
 
 | file | role |
@@ -16,15 +14,15 @@ read `services/` in order, since it holds every resident type one surface can ca
 
 `close` and `findAccount` return an `Outcome`, and the spec covers a success and a failure branch
 
-`lib/outcome.ts` is the failure channel `grimuah init` writes into a project, copied into `examples/patterns/lib/` so the import reads the same way it does in a real tree, and `zig build test` fails when the copy and the shipped template differ
+`lib/outcome.ts` is the failure channel `grimuah init` writes into a project. The copy here reads as the import does in a real tree, and `zig build test` fails when the copy and the shipped template differ
 
-every innate member, including `.regex-patterns.ts`, is legal in every surface, so the same set works in `components/`, `pages/`, `db/` or a surface of your own, with only the behaviour suffix changing
+every innate member, including `.regex-patterns.ts`, is legal in every surface, so the same set works in any surface, with only the behaviour suffix changing
 
 ## what the compiler checks
 
 `examples/patterns/**/*.ts` is in the repository `tsconfig.json` and is typechecked with everything else
 
-`accounts.spec.ts` is excluded from that include, because the repository carries no `@types/node` and the test imports `node:test`, so run it directly
+`accounts.spec.ts` is excluded from that include, because it imports `node:test` and the repository carries no `@types/node`. Run it directly
 
 ```
 node --test examples/patterns/**/*.spec.ts

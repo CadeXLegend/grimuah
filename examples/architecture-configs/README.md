@@ -2,7 +2,7 @@
 
 `architecture.config.json` at the root of a project is the whole architecture: the surfaces, the layers, and the narrow switches under both
 
-each file here is a complete config, not a fragment, so any one of them can be copied over a project's own `architecture.config.json` as it stands
+each file here is a complete config, and one can be copied over a project's `architecture.config.json` as it stands
 
 | file | the case |
 | --- | --- |
@@ -23,23 +23,25 @@ deprecated no-op compatibility entries never report findings, whatever their tog
 
 the `rules` object turns a single rule off by name, and the layer it belongs to stays on
 
-`some-rules-off.json` keeps `switch-statement`, `max-file-lines` and `nested-ternary` off and leaves the rest of the cosmetic and resilience layers running, so the project still gets `null-literal`, `throw-statement`, and the rest of the resilience and behavioural rules
+`some-rules-off.json` keeps `switch-statement`, `max-file-lines` and `nested-ternary` off
 
-`grimuah rules` prints the name every rule is switched with, and [RULES.md](../../RULES.md#turning-a-single-rule-off) has the full toggle story
+every other rule still runs
+
+`grimuah rules` prints the name every rule is switched with, and [RULES.md](../../RULES.md#turning-a-single-rule-off) has the toggles
 
 ## one boundary carved out
 
-a toggle is all or nothing, and one rule cannot be right about a whole tree and about the one file that talks to a third party
+a toggle is all or nothing, and an exemption carves one rule out of one path
 
-`null-literal` is the case this was written for, because a database driver and `RegExp.exec` hand back `null`
+a database driver and `RegExp.exec` hand back `null`, which is what `null-literal` needs a carve-out for
 
 `one-boundary-exempt.json` names `null-literal` plus the two paths it may not report in, and the rule still runs everywhere else
 
 a path names a file or a directory, and a directory covers every file under it
 
-all three fields are required, and the reason is not decoration: the next reader is the person deciding whether the carve-out is still true
+all three fields are required
 
-a carve-out that covers no file in the run is reported by `stale-exemption`, so a file that moved cannot leave the rule reading as silenced while it applies to everything again
+`stale-exemption` reports a carve-out that covers no file in the run
 
 [RULES.md](../../RULES.md#carving-a-rule-out-of-one-boundary) has the rest
 
@@ -49,7 +51,9 @@ a layer is the gate and a rule only narrows it
 
 turning a layer off silences every rule inside it, and a rule named `true` inside a disabled layer stays off
 
-`one-layer-off.json` turns `behavioural` off and names `throw-statement` back on, and that rule still does not run, because the layer is the outer switch
+`one-layer-off.json` turns `behavioural` off and names `throw-statement` back on
+
+that rule still does not run, because the layer is the outer switch
 
 set the layer back to `true` to turn the rule on
 

@@ -122,7 +122,13 @@ change-proofing patterns that prevent codebase fractures over time
 | `proxy-reexport`      | error    | a direct import from the source module                   |
 | `enum-declaration`    | error    | a const object with `as const` for runtime values, or a type-only literal union for type-only use |
 
-The two absence rules are one idea in two halves: neither `null` nor `undefined` may stand for a value that is not there, in a value position or in a type position, because the type then says nothing about the absence and the check at the call site is where the mistake hides. Model the absence as an `Outcome`, lift a value that may be absent with `fromUndefined` where it enters, and read it with `succeeded`, `getOrElse`, or `matchOutcome`. The one exemption is the pattern file itself: `lib/outcome.ts` has to name `undefined` to lift one into an `Outcome`, and a plain `undefined` in a string, a template, or a comment is not a token and is never reported. A `?` says the same thing without naming the token, which is why the type shape rules below carry four rules for it, one per container the `?` can decorate: `optional-property` reads a member of an object type, `optional-method` reads one whose `?` decorates a call signature, `optional-parameter` reads a parameter, and `optional-class-member` reads a class body, which the type model never walks.
+`null-literal` and `undefined-literal` are one idea in two halves: neither may stand for a value that is not there, in a value position or in a type position
+
+model the absence as an `Outcome`, lift a value with `fromUndefined` where it enters, and read it with `succeeded`, `getOrElse` or `matchOutcome`
+
+`lib/outcome.ts` is exempt, because it names `undefined` to lift one into an `Outcome`. A plain `undefined` in a string, a template or a comment is not a token and is never reported
+
+the four type shape rules below carry the `?` form, one per container it decorates. `optional-property` reads an object type, `optional-method` reads a call signature, `optional-parameter` reads a parameter, and `optional-class-member` reads a class body, which the type model never walks
 
 `enum-declaration` rejects executable `enum` and `const enum` declarations, exported or nested. an ambient third-party contract is not an executable declaration, so a dependency's enum is never the project's to fix
 
@@ -223,7 +229,7 @@ they have no toggle of their own and run whenever the engine runs
 
 ## deprecated compatibility IDs
 
-The severity column preserves registration metadata for tooling. These entries report no findings.
+the severity column preserves registration metadata for tooling, and these entries report no findings
 
 | ID | Severity | Status | Behavior |
 | --- | --- | --- | --- |
@@ -231,9 +237,7 @@ The severity column preserves registration metadata for tooling. These entries r
 | `literal-union-enum` | warn | DEPRECATED NO-OP | accepts existing toggles and exemptions, but reports nothing |
 | `enum-placement` | warn | DEPRECATED NO-OP | accepts existing toggles and exemptions, but reports nothing |
 
-These IDs are compatibility entries, not aliases for either new rule.
-Their toggles and exemptions cannot disable `enum-declaration` or `constant-object-placement`.
-Use the new rule ID for its own toggle or exemption.
+these IDs are compatibility entries, not aliases for either new rule. Their toggles and exemptions cannot disable `enum-declaration` or `constant-object-placement`, so use the new rule ID for its own toggle or exemption
 
 ---
 
@@ -293,15 +297,15 @@ the rule still runs everywhere else, so this is the narrow form of a toggle rath
 
 all three fields are required: an entry naming no rule, no path or no reason is rejected when the config loads, and a rule name the table does not have stops the check the way it does in `rules`
 
-a carve-out that covers no file in the run is reported by `stale-exemption`, because a file that moved would otherwise leave the rule reading as silenced while it applies to the whole tree again
+`stale-exemption` reports a carve-out that covers no file in the run
 
 ---
 
 ## listing the rules
 
-`grimuah rules` lists registered rule IDs by layer, with their severity and message.
-The deprecated compatibility IDs remain registered but report no findings.
-They do not count as active checks.
+`grimuah rules` lists registered rule IDs by layer, with their severity and message
+
+the deprecated compatibility IDs stay registered, report no findings, and do not count as active checks
 
 it reads no config, so it answers the same question in every directory
 
