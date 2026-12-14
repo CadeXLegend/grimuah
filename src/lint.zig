@@ -8,6 +8,12 @@ const rules = @import("rules.zig");
 /// which was ~64% of biome's CPU on a lint run. biome is gone, so the plugin
 /// engine and its files are too
 ///
+/// nothing in the shipped binary reaches this module. the engine in
+/// `src/engine.zig` plus `src/rules/` replaced it, and the only reader left is
+/// the differential in `src/rules/parity.zig`, which holds the engine to this
+/// one over the committed corpus. frozen rather than maintained: a rule it
+/// carries is answered here too, a rule added since is not
+///
 /// the semantics were pinned to biome 2.5.11 while it was the oracle, and
 /// `tests/oracle/` holds the findings it validated. three behaviours are worth
 /// knowing:

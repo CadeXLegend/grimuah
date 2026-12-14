@@ -8,7 +8,6 @@ const std = @import("std");
 /// rather than a surface's own code. three rules read those names today and the
 /// placement group adds more, so the predicates live here rather than once per
 /// rule file
-
 /// the last `/`-separated segment of a root-relative path
 pub fn fileNameOf(path: []const u8) []const u8 {
     return if (std.mem.lastIndexOfScalar(u8, path, '/')) |separator| path[separator + 1 ..] else path;

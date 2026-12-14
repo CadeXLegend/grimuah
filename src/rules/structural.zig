@@ -55,7 +55,7 @@ fn reportDeclaredBehaviour(module: *const ir.Module, context: *const root.Contex
 }
 
 fn report(module: *const ir.Module, context: *const root.Context, index: ir.NodeIndex) !void {
-    try context.report(module.spanOf(index).line, .structural, root.config_behaviour, .warn);
+    try context.report(module.spanOf(index).line, .structural, root.config_behaviour, context.rule.?.severity);
 }
 
 /// Compatibility ID only. Runtime vocabularies use named const objects.
@@ -368,7 +368,7 @@ pub fn checkRedundantAllowedImport(context: *const root.Context) !void {
             target.dagOrder,
         });
         defer context.allocator.free(message);
-        try context.report(SURFACE_FINDING_LINE, .structural, message, .warn);
+        try context.report(SURFACE_FINDING_LINE, .structural, message, context.rule.?.severity);
     }
 }
 
@@ -431,7 +431,7 @@ pub fn checkStaleExemption(context: *const root.Context) !void {
                 exempt_path,
             });
             defer context.allocator.free(message);
-            try context.report(RUN_FINDING_LINE, .structural, message, .warn);
+            try context.report(RUN_FINDING_LINE, .structural, message, context.rule.?.severity);
         }
     }
 }

@@ -16,7 +16,8 @@ pub const Finding = struct {
 /// every per-surface check shares a single directory walk and a single read per
 /// file, so the pre-pass cost stays linear in the number of files rather than
 /// the number of checks
-pub fn runAll(io: std.Io, 
+pub fn runAll(
+    io: std.Io,
     allocator: std.mem.Allocator,
     cfg: *const config.Config,
     project_root: []const u8,
@@ -204,7 +205,8 @@ fn surfaceWorker(batch: *SurfaceBatch, arena: *std.heap.ArenaAllocator) void {
 /// run every enabled check against one surface directory: one walk to collect its
 /// files, then a flat queue over them. the walk and the merge are both in walk
 /// order, so the output does not depend on how many threads ran
-fn checkSurface(io: std.Io,
+fn checkSurface(
+    io: std.Io,
     allocator: std.mem.Allocator,
     cfg: *const config.Config,
     project_root: []const u8,
@@ -349,7 +351,8 @@ fn reportSingleton(
 }
 
 /// flag centralized config/, types/, or models/ directories
-fn checkCentralizedDirs(io: std.Io, 
+fn checkCentralizedDirs(
+    io: std.Io,
     allocator: std.mem.Allocator,
     project_root: []const u8,
     findings: *std.ArrayList(Finding),

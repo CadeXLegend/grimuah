@@ -33,6 +33,8 @@ pub fn build(b: *std.Build) void {
     // in the repository deciding what the suite means
     const sweep_roots = b.option([]const u8, "sweep-roots", "extra roots the parser and rule differential sweeps walk over, colon separated") orelse "";
 
+    // only the test module reads it: the import sits inside test blocks, so the exe
+    // never names `build_options` and does not carry it
     const options = b.addOptions();
     options.addOption([]const u8, "sweep_roots", sweep_roots);
 
@@ -61,7 +63,6 @@ pub fn build(b: *std.Build) void {
     });
 
     addEmbeddedSkills(b, exe.root_module);
-    exe.root_module.addOptions("build_options", options);
 
     b.installArtifact(exe);
 
@@ -77,6 +78,14 @@ pub fn build(b: *std.Build) void {
     });
 
     const run_tests = b.addRunArtifact(tests);
+
+    // the suite opens the committed corpora at run time, so a fixture that changes
+    // is invisible to this step's cache and a stale pass is reported for a corpus
+    // that no longer matches the tree. a directory cannot be declared as a file
+    // input, and the suite runs in a quarter of a second, so the run is made
+    // uncacheable instead and no list of inputs can drift out of step with what
+    // the tests read
+    run_tests.has_side_effects = true;
 
     addEmbeddedSkills(b, tests.root_module);
     tests.root_module.addOptions("build_options", options);

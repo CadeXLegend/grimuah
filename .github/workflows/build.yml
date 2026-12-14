@@ -1,5 +1,9 @@
 name: build
 
+# these are the gates `.husky/pre-commit` runs, because a gate that only runs on
+# a developer's machine is not a gate: the e2e suite, the frozen oracle, the
+# doc-count check and the typescript typecheck had never run here at all, and a
+# red hook has already blocked one release
 on:
   push:
   pull_request:
@@ -7,10 +11,77 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      # the failing toolchain is the answer, so neither entry cancels the other
+      fail-fast: false
+      matrix:
+        # 0.17.0 is the floor `build.zig.zon` declares and 0.17.1 is the newest
+        # release on the same minor line. the tree builds and passes under both,
+        # so CI proves both and the floor stays at the oldest version that works
+        zig: ["0.17.0", "0.17.1"]
     steps:
       - uses: actions/checkout@v7
+
+      # the matrix floor and `minimum_zig_version` are the same claim written in
+      # two files, so they are compared before either is trusted and before the
+      # toolchain is fetched
+      - name: zig version floor matches the matrix
+        run: bash .husky/check-zig-floor.sh
+
       - uses: mlugg/setup-zig@v2
         with:
-          version: 0.17.0
-      - run: zig build
-      - run: zig build test
+          version: ${{ matrix.zig }}
+
+      # `rule-docs.sh` rewrites the counts it derives from `src/rules.zig`,
+      # which is how the hook keeps RULES.md and README.md in step. in CI a
+      # rewrite is the failure: a contributor whose docs drifted gets a red
+      # build instead of a green one with the file quietly repaired
+      - name: rule docs are current
+        run: |
+          bash ./rule-docs.sh
+          git diff --exit-code -- RULES.md README.md
+
+      - name: formatting
+        run: zig fmt --check build.zig src
+
+      - name: build
+        run: zig build
+
+      # a passing suite prints nothing, because zig 0.17 fails the step on any
+      # stderr from the run, so silence is success and the test count cannot be
+      # grepped out of stdout
+      - name: unit tests
+        run: zig build test
+
+      # the suite validates generated projects with jq and ends with the frozen
+      # oracle, so a change that alters a corpus finding fails here
+      - name: install jq
+        run: |
+          command -v jq ||
+            (sudo apt-get update -qq &&
+             sudo apt-get install -y -qq --no-install-recommends jq)
+
+      - name: end to end
+        run: bash test-e2e.sh
+
+      - name: no em dashes in src
+        run: bash .husky/check-em-dash.sh
+
+      # `src/templates/` is the exception to the zig-only rule, because those
+      # files are the typescript every scaffolded project is handed: the
+      # compiler reads them here rather than only in a project generated from
+      # them
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "11"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: install
+        run: pnpm install --frozen-lockfile
+
+      - name: typecheck
+        run: pnpm typecheck

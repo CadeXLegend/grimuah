@@ -7,7 +7,6 @@ const Token = tokens_mod.Token;
 
 /// the complexity rules: how much a reader has to hold while reading one body,
 /// and how many paths a test has to cover
-
 /// the deepest a statement container may nest inside one function, method or
 /// class body
 const nesting_limit = 3;
@@ -63,7 +62,7 @@ const Nesting = struct {
         if (is_layer and !chain_tail and layer_depth > nesting_limit) {
             const message = try std.fmt.allocPrint(self.context.allocator, root.max_nesting_depth, .{layer_depth});
             defer self.context.allocator.free(message);
-            try self.context.report(self.module.spanOf(index).line, .resilience, message, .warn);
+            try self.context.report(self.module.spanOf(index).line, .resilience, message, self.context.rule.?.severity);
         }
 
         if (kind == .if_stmt) {
@@ -155,7 +154,7 @@ pub fn checkMaxCyclomaticComplexity(context: *const root.Context) !void {
 
         const message = try std.fmt.allocPrint(context.allocator, root.max_cyclomatic_complexity, .{complexity});
         defer context.allocator.free(message);
-        try context.report(module.spanOf(entry.index).line, .resilience, message, .warn);
+        try context.report(module.spanOf(entry.index).line, .resilience, message, context.rule.?.severity);
     }
 }
 
@@ -210,7 +209,7 @@ pub fn checkMaxFileLines(context: *const root.Context) !void {
 
     const message = try std.fmt.allocPrint(context.allocator, root.max_file_lines, .{lines});
     defer context.allocator.free(message);
-    try context.report(1, .resilience, message, .warn);
+    try context.report(1, .resilience, message, context.rule.?.severity);
 }
 
 /// a conditional expression whose enclosing expression is another one
@@ -224,7 +223,7 @@ pub fn checkNestedTernary(context: *const root.Context) !void {
     for (context.walk) |entry| {
         if (entry.kind != .conditional) continue;
         if (!isInsideConditional(module, entry.index)) continue;
-        try context.report(module.spanOf(entry.index).line, .resilience, root.nested_ternary, .warn);
+        try context.report(module.spanOf(entry.index).line, .resilience, root.nested_ternary, context.rule.?.severity);
     }
 }
 
@@ -260,7 +259,7 @@ pub fn checkMaxFunctionLines(context: *const root.Context) !void {
 
         const message = try std.fmt.allocPrint(context.allocator, root.max_function_lines, .{lines});
         defer context.allocator.free(message);
-        try context.report(module.spanOf(entry.index).line, .resilience, message, .warn);
+        try context.report(module.spanOf(entry.index).line, .resilience, message, context.rule.?.severity);
     }
 }
 
@@ -290,7 +289,7 @@ pub fn checkMaxParameters(context: *const root.Context) !void {
 
         const message = try std.fmt.allocPrint(context.allocator, root.max_parameters, .{slots});
         defer context.allocator.free(message);
-        try context.report(module.spanOf(entry.index).line, .resilience, message, .warn);
+        try context.report(module.spanOf(entry.index).line, .resilience, message, context.rule.?.severity);
     }
 }
 

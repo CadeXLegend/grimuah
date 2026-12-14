@@ -147,8 +147,8 @@ The checker targets flag-free, erasable TypeScript. [README.md](README.md#erasab
 
 | Rule                           | Severity | What it enforces                                                                                    |
 | ------------------------------ | -------- | --------------------------------------------------------------------------------------------------- |
-| `optional-property`            | error    | an object type declares no optional property, default it at the boundary or model a discriminated union |
-| `optional-parameter`           | error    | no parameter is optional, give it a default value or model the absence as an `Outcome`               |
+| `optional-property`            | warn     | an object type declares no optional property, default it at the boundary or model a discriminated union |
+| `optional-parameter`           | warn     | no parameter is optional, give it a default value or model the absence as an `Outcome`               |
 | `optional-method`              | error    | no method is optional, make it required and implemented on every path                                |
 | `optional-class-member`        | error    | no class member is optional, initialise or implement it where the class is constructed               |
 | `readonly-collection-signature` | warn    | a parameter, return type, or property is `readonly T[]` or `ReadonlyArray<T>`                       |
