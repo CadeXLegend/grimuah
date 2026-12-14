@@ -49,35 +49,16 @@ total=$(printf '%s\n' "$rule_rows" | wc -l)
 hygiene=$(printf '%s\n' "$rule_rows" | awk -F'\t' '$2 == "hygiene"' | wc -l)
 project=$((total - hygiene))
 
-# replace the whole line carrying `anchor` with `line`, and only when it differs,
-# so a clean tree is left untouched and the hook has nothing to stage
-rewrite_line() {
-  local file=$1 anchor=$2 line=$3
-  local rewritten
-  rewritten=$(mktemp)
-  if ! awk -v anchor="$anchor" -v line="$line" '
-    index($0, anchor) > 0 { $0 = line; hits++ }
-    { print }
-    END { exit hits == 1 ? 0 : 1 }
-  ' "$file" > "$rewritten"; then
-    echo "rule-docs: $file has no single line carrying '$anchor'" >&2
-    rm -f "$rewritten"
-    exit 1
-  fi
-  if cmp -s "$file" "$rewritten"; then
-    rm -f "$rewritten"
-  else
-    mv "$rewritten" "$file"
-    echo "rule-docs: rewrote $file"
-  fi
-}
+# `rewrite_line` is shared with the script that keeps the gate counts in step
+# shellcheck source=lib/rewrite-line.sh
+source "$(dirname "$0")/lib/rewrite-line.sh"
 
 # the count is stated in prose in two places: the rule table's own intro, and the
 # config example that says a fresh config needs no rule keys to run them all
-rewrite_line RULES.md 'rules ship today:' \
+rewrite_line rule-docs RULES.md 'rules ship today:' \
   "$total rules ship today: $project project rules across four configurable layers, plus $hygiene hygiene rules that run whenever the engine runs"
 
-rewrite_line examples/architecture-configs/README.md 'needs no rule keys to run all' \
+rewrite_line rule-docs examples/architecture-configs/README.md 'needs no rule keys to run all' \
   "so the config a fresh project gets needs no rule keys to run all $total rules"
 
 # ── the gate ─────────────────────────────────────────────────────────────────

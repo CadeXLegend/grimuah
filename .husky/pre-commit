@@ -25,8 +25,13 @@ git add -- RULES.md examples/architecture-configs/README.md
 zig fmt --check build.zig src
 
 zig build
-zig build test
-bash scripts/test-e2e.sh
+
+# the unit suite and the e2e suite run here, and the counts they print are written
+# into the docs in the same pass: a number typed by hand goes stale on the next
+# commit, and the hook is what re-stages the rewritten lines
+bash scripts/doc-counts.sh
+git add -- .agents/skills/optimise-grimuah-performance/SKILL.md tests/oracle/README.md
+
 bash scripts/check-em-dash.sh
 
 # `src/templates/` is the exception to the zig-only rule, because those files are

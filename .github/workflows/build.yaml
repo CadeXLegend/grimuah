@@ -82,6 +82,16 @@ jobs:
       - name: no em dashes in src
         run: bash scripts/check-em-dash.sh
 
+      # the counts the performance skill and the oracle readme state are derived
+      # from a run and from the tree. in CI a rewrite is the failure: the stale
+      # value is in the commit, so rewriting the working tree leaves a diff
+      - name: doc counts are current
+        run: |
+          bash scripts/doc-counts.sh
+          git diff --exit-code -- \
+            .agents/skills/optimise-grimuah-performance/SKILL.md \
+            tests/oracle/README.md
+
       # `src/templates/` is the exception to the zig-only rule, because those
       # files are the typescript every scaffolded project is handed: the
       # compiler reads them here rather than only in a project generated from
