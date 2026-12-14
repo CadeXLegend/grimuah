@@ -1,4 +1,4 @@
-import { fromUndefined, type Outcome } from "../../src/templates/outcome.ts";
+import { fromUndefined, type Outcome } from "../lib/outcome.ts";
 
 import { AccountPatterns } from "./accounts.regex-patterns.ts";
 import { AccountFailureReason, AccountStatus } from "./accounts.config.ts";

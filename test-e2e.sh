@@ -412,6 +412,13 @@ cmp -s "$SCRIPT_DIR/skills/grimuah-setup/SKILL.md" "$TMPDIR/.agents/skills/grimu
 test -f "$TMPDIR/vendor/skills/grimuah-setup/SKILL.md" && ok "skills install --path: honoured" || fail "skills install --path: ignored"
 if "$GRIMUAH" skills install no-such-skill >/dev/null 2>&1; then fail "skills install: unknown name accepted"; else ok "skills install: unknown name fails"; fi
 
+# ── 28b. patterns keep a copy of the shipped outcome template ──
+# the example imports a real `lib/outcome.ts` instead of reaching into
+# src/templates, so the copy has to be the template byte for byte
+diff -q "$SCRIPT_DIR/src/templates/outcome.ts" "$SCRIPT_DIR/patterns/lib/outcome.ts" >/dev/null \
+  && ok "patterns: outcome copy matches the template" \
+  || fail "patterns: outcome copy drifted from src/templates/outcome.ts"
+
 # ── 29. frozen oracle ──
 oracle_log="$TMPDIR/oracle.log"
 if bash "$SCRIPT_DIR/tests/oracle/check.sh" >"$oracle_log" 2>&1; then
