@@ -416,7 +416,7 @@ if "$GRIMUAH" skills install no-such-skill >/dev/null 2>&1; then fail "skills in
 # ── 28b. patterns keep a copy of the shipped outcome template ──
 # the example imports a real `lib/outcome.ts` instead of reaching into
 # src/templates, so the copy has to be the template byte for byte
-diff -q "$ROOT/src/templates/outcome.ts" "$ROOT/patterns/lib/outcome.ts" >/dev/null \
+diff -q "$ROOT/src/templates/outcome.ts" "$ROOT/examples/patterns/lib/outcome.ts" >/dev/null \
   && ok "patterns: outcome copy matches the template" \
   || fail "patterns: outcome copy drifted from src/templates/outcome.ts"
 

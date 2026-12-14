@@ -2,7 +2,7 @@
 
 the mental model behind the grimuah project
 
-[README.md](README.md) has the install and the command reference, [RULES.md](RULES.md) has the rule table, and [PHILOSOPHY.md](PHILOSOPHY.md) has the why
+[README.md](README.md) has the install and the quickstart, [COMMANDS.md](COMMANDS.md) has the command reference, [RULES.md](RULES.md) has the rule table, and [PHILOSOPHY.md](PHILOSOPHY.md) has the why
 
 this document defines the vocabulary the rest of grimuah is written in
 
@@ -369,6 +369,8 @@ there is no second config file, no hidden convention, no documentation that cont
 
 [RULES.md](RULES.md#turning-a-single-rule-off) covers the toggles and [RULES.md](RULES.md#carving-a-rule-out-of-one-boundary) covers the carve-outs
 
+[examples/architecture-configs/](examples/architecture-configs/) holds each of those cases as a complete config file rather than a fragment, so one can be copied over a project's own config as it stands
+
 ---
 
 ## the enforcement tiers
@@ -438,3 +440,5 @@ the hygiene layer has no toggle of its own, so it runs whenever the engine runs
 an error-severity finding fails the run
 
 a warning-severity finding is reported without failing it
+
+findings print as `path:line: [layer] message`, so the layer that owns a rule is on the line the finding is read from

@@ -18,8 +18,9 @@ bash scripts/check-zig-floor.sh
 # RULES.md is kept in step with the rule table here: the counts it states are
 # derived and rewritten, then the hand-written rows are gated against the rules
 # the engine actually ships, and the hook is what re-stages the rewritten lines
+# the second rewritten line is the rule count the config example states
 bash scripts/rule-docs.sh
-git add -- RULES.md README.md
+git add -- RULES.md examples/architecture-configs/README.md
 
 zig fmt --check build.zig src
 

@@ -2,7 +2,7 @@
 
 every rule `grimuah check` can report, grouped by the layer that gates it
 
-[README.md](README.md) has the quickstart, [CONCEPTS.md](CONCEPTS.md) defines the surfaces and the dag, and [PHILOSOPHY.md](PHILOSOPHY.md) explains why the rules exist
+[README.md](README.md) has the install and the quickstart, [COMMANDS.md](COMMANDS.md) has the command reference, [CONCEPTS.md](CONCEPTS.md) defines the surfaces and the dag, and [PHILOSOPHY.md](PHILOSOPHY.md) explains why the rules exist
 
 59 rules ship today: 54 project rules across four configurable layers, plus 5 hygiene rules that run whenever the engine runs
 
@@ -124,14 +124,26 @@ change-proofing patterns that prevent codebase fractures over time
 
 The two absence rules are one idea in two halves: neither `null` nor `undefined` may stand for a value that is not there, in a value position or in a type position, because the type then says nothing about the absence and the check at the call site is where the mistake hides. Model the absence as an `Outcome`, lift a value that may be absent with `fromUndefined` where it enters, and read it with `succeeded`, `getOrElse`, or `matchOutcome`. The one exemption is the pattern file itself: `lib/outcome.ts` has to name `undefined` to lift one into an `Outcome`, and a plain `undefined` in a string, a template, or a comment is not a token and is never reported. A `?` says the same thing without naming the token, which is why the type shape rules below carry four rules for it, one per container the `?` can decorate: `optional-property` reads a member of an object type, `optional-method` reads one whose `?` decorates a call signature, `optional-parameter` reads a parameter, and `optional-class-member` reads a class body, which the type model never walks.
 
-`enum-declaration` rejects executable TypeScript `enum` and `const enum` declarations, including exported and nested declarations.
-Ambient third-party contracts are not executable declarations.
+`enum-declaration` rejects executable `enum` and `const enum` declarations, exported or nested. an ambient third-party contract is not an executable declaration, so a dependency's enum is never the project's to fix
 
-Const objects with `as const` are allowed. The object remains at runtime, while `as const` and type declarations erase.
-`as const` provides type-level readonly properties, not runtime immutability. `Object.freeze` is optional and provides shallow runtime immutability.
+the reason is erasure: type annotations disappear when node strips the types, while an `enum` compiles to a runtime object and a `const enum` compiles to nothing at all, so neither survives a run with no build step
 
-Type-only literal unions are allowed. A type-only union does not require a manufactured runtime object.
-The checker targets flag-free, erasable TypeScript. [README.md](README.md#erasable-typescript) explains the Node versions and compiler guard.
+for a runtime vocabulary, a const object with `as const`, a same-named derived type, and `Object.freeze` where the object has to be frozen at runtime too
+
+```ts
+export const ParseFailureReason = Object.freeze({
+  EmptyInput: "EmptyInput",
+  NotJson: "NotJson",
+} as const);
+export type ParseFailureReason =
+  typeof ParseFailureReason[keyof typeof ParseFailureReason];
+```
+
+the exported value name, the type name, the member keys and the string values all survive, so a call site reads `ParseFailureReason.NotJson` exactly as it did before, and a member-specific type reads `typeof ParseFailureReason.EmptyInput` rather than the old enum namespace form
+
+without `Object.freeze`, `as const` still gives type-level readonly properties, which is all the type system can promise. What the pair does not reproduce is a numeric enum's reverse mapping, and a string vocabulary never had one to lose
+
+for type-only use, a literal union needs no runtime object at all. Every generated `tsconfig.json` sets `erasableSyntaxOnly: true`, so `tsc` rejects the non-erasable form before the rule has to
 
 ### size and complexity
 

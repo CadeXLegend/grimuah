@@ -72,10 +72,12 @@ rewrite_line() {
   fi
 }
 
+# the count is stated in prose in two places: the rule table's own intro, and the
+# config example that says a fresh config needs no rule keys to run them all
 rewrite_line RULES.md 'rules ship today:' \
   "$total rules ship today: $project project rules across four configurable layers, plus $hygiene hygiene rules that run whenever the engine runs"
 
-rewrite_line README.md 'needs no rule keys to run all' \
+rewrite_line examples/architecture-configs/README.md 'needs no rule keys to run all' \
   "so the config a fresh project gets needs no rule keys to run all $total rules"
 
 # ── the gate ─────────────────────────────────────────────────────────────────
