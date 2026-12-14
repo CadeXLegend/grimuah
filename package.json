@@ -4,7 +4,6 @@
   "private": true,
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "regen:examples": "bash ./scripts/regenerate-examples.sh",
     "test": "bash ./scripts/test-e2e.sh",
     "release": "commit-and-tag-version",
     "release:minor": "commit-and-tag-version --release-as minor",

@@ -15,5 +15,3 @@ node_modules/
 
 # codebase specific
 docs/
-# the generated preset scaffolds, not the hand-written examples beside them
-examples/generated/
