@@ -1,14 +1,94 @@
 name: release
 
+# a merge to main is the trigger. the tag is made here and the binaries are
+# built in the same run, because a tag pushed with the default `GITHUB_TOKEN`
+# does not start another workflow, so a tag-triggered release would never fire
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: compute the version, then stop before tagging or publishing
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+# one release at a time, and never cancel one that is halfway through
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  decide:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+      create_tag: ${{ steps.decide.outputs.create_tag }}
+      version: ${{ steps.decide.outputs.version }}
+      tag: ${{ steps.decide.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # every tag, because the version is computed from the last one
+          fetch-depth: 0
+
+      # a `!` commit takes the minor slot before 1.0 and the major after it,
+      # so 1.0.0 is a decision rather than a side effect. a run whose only
+      # commits are docs, chore, ci or a merge releases nothing
+      - name: decide the version
+        id: decide
+        run: bash ./release-version.sh
+
+      # the decided values reach the shell through `env` rather than through
+      # `${{ }}` in the script body, so nothing a commit message influences is
+      # ever pasted into a command
+      - name: record what was decided
+        env:
+          RELEASE: ${{ steps.decide.outputs.release }}
+          CREATE_TAG: ${{ steps.decide.outputs.create_tag }}
+          VERSION: ${{ steps.decide.outputs.version }}
+          TAG: ${{ steps.decide.outputs.tag }}
+        run: |
+          {
+            echo "| release | create tag | version | tag |"
+            echo "| --- | --- | --- | --- |"
+            echo "| $RELEASE | $CREATE_TAG | $VERSION | $TAG |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: pnpm/action-setup@v4
+        if: steps.decide.outputs.create_tag == 'true' && inputs.dry_run != true
+        with:
+          version: "11"
+
+      - uses: actions/setup-node@v4
+        if: steps.decide.outputs.create_tag == 'true' && inputs.dry_run != true
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      # the number comes from `release-version.sh`, so the tool is asked for
+      # the changelog and the tag rather than for its own idea of the bump. the
+      # hooks are off because this commit is the release itself and the suite
+      # has already gated the commits it summarises
+      - name: tag the release
+        if: steps.decide.outputs.create_tag == 'true' && inputs.dry_run != true
+        env:
+          HUSKY: 0
+          VERSION: ${{ steps.decide.outputs.version }}
+        run: |
+          email="41898282+github-actions[bot]@users.noreply.github.com"
+          pnpm install --frozen-lockfile
+          git config user.name "github-actions[bot]"
+          git config user.email "$email"
+          pnpm exec commit-and-tag-version --release-as "$VERSION"
+          git push --follow-tags origin "HEAD:main"
+
   build:
+    needs: decide
+    if: needs.decide.outputs.release == 'true' && inputs.dry_run != true
     strategy:
       fail-fast: false
       matrix:
@@ -21,6 +101,8 @@ jobs:
     runs-on: ${{ matrix.platform.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.decide.outputs.tag }}
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.0
@@ -34,17 +116,22 @@ jobs:
       # `zig build` keeps native features because it only ever runs on the
       # machine that built it
       - name: build
+        env:
+          OPTIMIZE: ${{ matrix.build.optimize }}
+          PLATFORM: ${{ matrix.platform.name }}
+          SUFFIX: ${{ matrix.build.suffix }}
         run: |
-          zig build -Doptimize=${{ matrix.build.optimize }} -Dcpu=baseline
+          zig build -Doptimize="$OPTIMIZE" -Dcpu=baseline
           mkdir -p dist
-          cp zig-out/bin/grimuah "dist/grimuah-${{ matrix.platform.name }}-${{ matrix.build.suffix }}"
+          cp zig-out/bin/grimuah "dist/grimuah-$PLATFORM-$SUFFIX"
       - uses: actions/upload-artifact@v7
         with:
           name: grimuah-${{ matrix.platform.name }}-${{ matrix.build.suffix }}
           path: dist/*
 
-  release:
-    needs: build
+  publish:
+    needs: [decide, build]
+    if: needs.decide.outputs.release == 'true' && inputs.dry_run != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
@@ -54,6 +141,7 @@ jobs:
       - run: sha256sum artifacts/* > checksums.txt
       - uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ needs.decide.outputs.tag }}
           files: |
             artifacts/*
             checksums.txt
