@@ -47,6 +47,7 @@ Do not use it to write new code so that it passes in the first place (that is th
 | `do not use bare catch` / `catch block must handle or log` | log the error or return a failure |
 | `is exported but no other module names it` | drop the `export` keyword until a consumer exists |
 | `duplicated ...` family | lift the body or the constant into one module and import it from both sites |
+| `This regex carries no JSDoc block` | add a `/** */` block naming what the pattern matches and its capture groups, either above the declaration or directly above the member |
 
 6. Silence a rule only when the project has decided the rule is wrong for it, and write down why. In `architecture.config.json`:
 
@@ -78,6 +79,7 @@ A rule the config omits is on. A rule named `true` in a disabled layer stays off
 - Const objects with `as const` and type-only literal unions are allowed. A type-only union needs no runtime object. `Object.freeze` is optional for shallow runtime immutability.
 - `as-const`, `literal-union-enum`, and `enum-placement` are DEPRECATED NO-OP compatibility IDs. Their toggles and exemptions parse but cannot disable `enum-declaration` or `constant-object-placement`. Use the new IDs for their own toggles or exemptions.
 - A paired const object and derived type preserve export names and member values, not member-specific enum type syntax. Use `typeof Vocabulary.Member` in such type positions.
+- `undocumented-regex-pattern` reads `*.regex-patterns.ts` only, and accepts a block above the declaration or the member it documents. A block above an enclosing object documents the object, so every member of a pattern table still needs its own.
 - The unknown-rule guard stops the whole run: `architecture.config.json` naming a rule grimuah does not have prints `Error: architecture.config.json names the rule 'x', which grimuah has no rule for.` and exits 1 without linting anything. A typo there looks like a broken install.
 - Pre-pass findings are printed before engine findings, so the first line of output is usually the surface-level complaint and the code-level complaint is further down. Read to the end before deciding the scope of the fix.
 - A pre-pass finding carries line 0 or line 1 rather than a real line, since it is a path or file-level check. Do not go looking for a defect on line 0 of a directory.

@@ -49,7 +49,7 @@ src/probe/config-declares-data-only.config.ts:6: [resilience] Do not use TypeScr
 src/probe/config-declares-data-only.config.ts:6: [structural] `Message` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/consumer/uses-shared-type.util.ts:8: [structural] `balanceOf` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/c-return-bare.ts:1: [resilience] `f` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
-src/probe/c-throw-noval.ts:5: [behavioural] do not use throw; all errors must flow through OperationOutcome. see lib/outcome.ts
+src/probe/c-throw-noval.ts:5: [behavioural] do not use throw; all errors must flow through `Outcome`. see lib/outcome.ts
 src/probe/cyclomatic-complexity.ts:5: [resilience] This function has a cyclomatic complexity of 18. Extract each decision into a named predicate or a lookup.
 src/probe/d-as-generic.ts:2: [resilience] 'as any' bypasses type safety entirely; use a proper type instead
 src/probe/d-as-generic.ts:2: [resilience] chained 'as' casts bypass type safety; use a single cast only
@@ -79,7 +79,7 @@ src/probe/d-null-objectkey.ts:1: [resilience] do not use null; use undefined, or
 src/probe/d-null-objectkey.ts:1: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/d-null-objectkey.ts:2: [resilience] do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry in architecture.config.json
 src/probe/d-throw-chain.ts:1: [resilience] This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.
-src/probe/d-throw-cond.ts:2: [behavioural] do not use throw; all errors must flow through OperationOutcome. see lib/outcome.ts
+src/probe/d-throw-cond.ts:2: [behavioural] do not use throw; all errors must flow through `Outcome`. see lib/outcome.ts
 src/probe/d-two-as.ts:1: [resilience] chained 'as' casts bypass type safety; use a single cast only
 src/probe/duplicated-computation/first.ts:2: [resilience] This computation `remainder .slice(separatorIndex + 1)` is written in 1 other file. Extract it into a shared function both call sites import.
 src/probe/duplicated-computation/second.ts:2: [resilience] This computation `remainder .slice(separatorIndex + 1)` is written in 1 other file. Extract it into a shared function both call sites import.
@@ -109,7 +109,7 @@ src/probe/handled-catch-multiline.ts:1: [resilience] `f` has a byte-identical bo
 src/probe/handled-comment.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/handled-comment.ts:4: [behavioural] do not use bare catch with silent failure; log the error or return an Outcome
 src/probe/handled-return-bare.ts:1: [resilience] `f` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites.
-src/probe/handled-throw.ts:5: [behavioural] do not use throw; all errors must flow through OperationOutcome. see lib/outcome.ts
+src/probe/handled-throw.ts:5: [behavioural] do not use throw; all errors must flow through `Outcome`. see lib/outcome.ts
 src/probe/if-chain-dispatch.ts:6: [resilience] These 3 branches dispatch on one subject. Declare a Record or Map from the subject's value to the handler.
 src/probe/let-destructure.ts:1: [resilience] This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy.
 src/probe/let-destructure.ts:2: [hygiene] This let declares a variable that is only assigned once.
@@ -204,7 +204,7 @@ src/probe/silent-catch-bound.ts:4: [behavioural] catch block must handle or log 
 src/probe/silent-catch.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/switch-basic.ts:2: [resilience] do not use switch; use a dispatch table (Record/Map) instead
 src/probe/switch-stmt.ts:2: [resilience] do not use switch; use a dispatch table (Record/Map) instead
-src/probe/throw-stmt.ts:2: [behavioural] do not use throw; all errors must flow through OperationOutcome. see lib/outcome.ts
+src/probe/throw-stmt.ts:2: [behavioural] do not use throw; all errors must flow through `Outcome`. see lib/outcome.ts
 src/probe/unbounded-collection-read.ts:6: [resilience] This query reads a collection with no LIMIT, so it returns every matching row. Add an explicit LIMIT and paginate when the caller needs everything.
 src/probe/undefined-cmp.ts:1: [resilience] This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.
 src/probe/undefined-prop.ts:1: [resilience] This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.
@@ -212,6 +212,20 @@ src/probe/undefined-prop.ts:2: [resilience] This `undefined` names an absence th
 src/probe/undefined-return.ts:1: [resilience] This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.
 src/probe/undefined-return.ts:1: [resilience] This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.
 src/probe/undefined-type.ts:1: [resilience] This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:12: [cosmetic] This regex carries no JSDoc block. Add a `/** */` comment above it naming what it matches and its capture groups.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:12: [structural] `emptyGutter` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:17: [structural] `multiline` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:20: [cosmetic] This regex carries no JSDoc block. Add a `/** */` comment above it naming what it matches and its capture groups.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:20: [structural] `lineComment` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:22: [structural] `Patterns` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:25: [cosmetic] This regex carries no JSDoc block. Add a `/** */` comment above it naming what it matches and its capture groups.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:29: [structural] `Table` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:2: [structural] `documented` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:30: [cosmetic] This regex carries no JSDoc block. Add a `/** */` comment above it naming what it matches and its capture groups.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:4: [cosmetic] This regex carries no JSDoc block. Add a `/** */` comment above it naming what it matches and its capture groups.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:4: [structural] `undocumented` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:7: [cosmetic] This regex carries no JSDoc block. Add a `/** */` comment above it naming what it matches and its capture groups.
+src/probe/undocumented-regex-pattern.regex-patterns.ts:7: [structural] `emptyBlock` is exported but no other module names it. Drop the `export` keyword, or have another module name it.
 src/probe/x-catch-destructure.ts:4: [behavioural] catch block must handle or log the error, not silently discard it
 src/probe/y-dead-only.ts:11: [cosmetic] do not use em-dashes; use commas, colons, or sentence breaks instead
 src/probe/y-dead-only.ts:12: [cosmetic] do not use em-dashes; use commas, colons, or sentence breaks instead

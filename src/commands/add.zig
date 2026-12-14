@@ -45,7 +45,7 @@ pub fn run(allocator: std.mem.Allocator, io: std.Io, surface_name: []const u8, r
     const suffixes = try suffixesForSurface(allocator, surface_name);
     defer allocator.free(suffixes);
 
-    const innateMembers = [_][]const u8{ ".types.ts", ".config.ts", ".spec.ts" };
+    const innateMembers = [_][]const u8{ ".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts" };
 
     // create the surface directory
     try std.Io.Dir.cwd().createDirPath(io, surface_path);
@@ -56,6 +56,8 @@ pub fn run(allocator: std.mem.Allocator, io: std.Io, surface_name: []const u8, r
     var example_path_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
     const example_path = try std.fmt.bufPrint(&example_path_buf, "{s}/{s}", .{ surface_path, example_name });
     try templates.writeFile(io, example_path, "// TODO: implement\n");
+
+    try templates.writeExampleSpec(io, allocator, surface_path, suffixes[0], surface_name);
 
     // regenerate architecture.config.json with new surface
     try rewriteConfig(io, allocator, &cfg, surface_name, surface_path, new_depth, new_dag_order, suffixes, &innateMembers);

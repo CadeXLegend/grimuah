@@ -21,7 +21,7 @@
       "depth": 1,
       "dagOrder": 1,
       "suffixes": [".service.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     },
     {
@@ -30,7 +30,7 @@
       "depth": 1,
       "dagOrder": 2,
       "suffixes": [".component.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     }
   ],

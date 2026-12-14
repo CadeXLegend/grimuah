@@ -103,7 +103,7 @@
         },
         "behavioural": {
           "type": "boolean",
-          "description": "runtime safety: no throw (OperationOutcome pattern), input validation at boundaries, no bare catch"
+          "description": "runtime safety: no throw (Outcome pattern), input validation at boundaries, no bare catch"
         }
       }
     },
@@ -182,7 +182,7 @@
         "throw-statement": {
           "type": "boolean",
           "default": true,
-          "description": "behavioural layer: do not use throw; all errors must flow through OperationOutcome. see lib/outcome.ts"
+          "description": "behavioural layer: do not use throw; all errors must flow through `Outcome`. see lib/outcome.ts"
         },
         "bare-catch": {
           "type": "boolean",
@@ -208,6 +208,11 @@
           "type": "boolean",
           "default": true,
           "description": "cosmetic layer: This copy starts lowercase. Capitalise the first letter of the sentence."
+        },
+        "undocumented-regex-pattern": {
+          "type": "boolean",
+          "default": true,
+          "description": "cosmetic layer: This regex carries no JSDoc block. Add a `/** */` comment above it naming what it matches and its capture groups."
         },
         "boolean-flag-argument": {
           "type": "boolean",

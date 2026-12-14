@@ -7,7 +7,7 @@
       "depth": 0,
       "dagOrder": 0,
       "suffixes": [".ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     },
     {
@@ -16,7 +16,7 @@
       "depth": 1,
       "dagOrder": 1,
       "suffixes": [".repo.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", "schema.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts", "schema.ts"],
       "allowedImports": []
     },
     {
@@ -25,7 +25,7 @@
       "depth": 1,
       "dagOrder": 2,
       "suffixes": [".service.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     },
     {
@@ -48,7 +48,7 @@
       "depth": 1,
       "dagOrder": 4,
       "suffixes": [".component.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     },
     {
@@ -71,7 +71,7 @@
       "depth": 1,
       "dagOrder": 6,
       "suffixes": [".task.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     },
     {
@@ -80,7 +80,7 @@
       "depth": 1,
       "dagOrder": 7,
       "suffixes": [".handler.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     }
   ],

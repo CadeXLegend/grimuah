@@ -48,6 +48,7 @@ the rest is scaffolding, a rule engine, and a chef's kiss
 | [CONCEPTS.md](CONCEPTS.md)         | identity, surfaces, innate members, the dag, the config file, and the two enforcement tiers     |
 | [RULES.md](RULES.md)               | every rule, grouped by layer, with its severity, plus how to turn a single rule off             |
 | [PHILOSOPHY.md](PHILOSOPHY.md)     | why the rules exist and what the generator optimises for                                        |
+| [patterns/](patterns/)             | a worked surface showing every resident type, and the JSDoc convention for a regex-patterns module |
 
 ---
 
@@ -310,7 +311,7 @@ suffixes come from a name heuristic:
 - `repositories` → `.repo.ts`
 - anything else → `.<singular>.ts`
 
-every surface also gets `.config.ts` as an innate member
+every surface also gets `.config.ts` and `.regex-patterns.ts` as innate members
 
 **`remove <surface-name>`**
 
@@ -354,7 +355,7 @@ every layer is `true` and every rule is on by default
 
 `grimuah init` writes a config with all four layers enabled and no `rules` block at all, because a rule the `rules` object omits keeps running
 
-so the config a fresh project gets needs no rule keys to run all 58 rules
+so the config a fresh project gets needs no rule keys to run all 59 rules
 
 deprecated no-op compatibility entries never report findings, regardless of their toggles
 
@@ -381,7 +382,7 @@ this is the config the default preset scaffolds
       "depth": 1,
       "dagOrder": 1,
       "suffixes": [".service.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     },
     {
@@ -390,7 +391,7 @@ this is the config the default preset scaffolds
       "depth": 1,
       "dagOrder": 2,
       "suffixes": [".component.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     }
   ],

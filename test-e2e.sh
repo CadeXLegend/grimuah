@@ -25,6 +25,7 @@ for f in architecture.config.json tsconfig.json package.json .gitignore; do
 done
 for d in utils services components; do
   test -d "$P1/src/$d" && ok "src/$d" || fail "missing src/$d"
+  ls "$P1/src/$d"/*.spec.ts >/dev/null 2>&1 && ok "src/$d: spec" || fail "src/$d: no spec"
 done
 
 s=$(jq '.surfaces | length' "$P1/architecture.config.json"); test "$s" -eq 3 && ok "3 surfaces" || fail "expected 3, got $s"
@@ -32,6 +33,10 @@ dagok "$P1/architecture.config.json" && ok "dagOrder sequential" || fail "dagOrd
 
 # all src/ surfaces have depth 1
 jq -e '[.surfaces[].depth] | map(. == 1) | all' "$P1/architecture.config.json" >/dev/null && ok "all surfaces depth 1" || fail "some surfaces not depth 1"
+
+# every surface ships a spec beside its placeholder, so no surface is a one-file
+# directory and a fresh scaffold clears its own check
+( cd "$P1" && "$GRIMUAH" check >/dev/null 2>&1 ) && ok "fresh scaffold checks clean" || fail "fresh scaffold reports findings"
 
 # ── 2. generated .gitignore ──
 for entry in node_modules/ dist/ .pi .rpiv; do
@@ -52,6 +57,7 @@ jq -e '.scripts.prepare' "$P1/package.json"   >/dev/null && ok "package.json: pr
 jq -e '.scripts.release' "$P1/package.json"   >/dev/null && ok "package.json: release script"  || fail "package.json: release missing"
 jq -e '.devDependencies.husky' "$P1/package.json"       >/dev/null && ok "package.json: husky dep"   || fail "package.json: husky missing"
 jq -e '.devDependencies.typescript' "$P1/package.json"  >/dev/null && ok "package.json: typescript" || fail "package.json: typescript missing"
+jq -e '.scripts.test' "$P1/package.json" >/dev/null && ok "package.json: test script" || fail "package.json: test missing"
 jq -e '.devDependencies["commit-and-tag-version"]' "$P1/package.json" >/dev/null && ok "package.json: commit-and-tag-version" || fail "package.json: catv missing"
 
 # ── 5. init bot ──
@@ -122,6 +128,7 @@ jq -e '.compilerOptions.noPropertyAccessFromIndexSignature' "$P1/tsconfig.json" 
 jq -e '.compilerOptions.noImplicitReturns' "$P1/tsconfig.json"         >/dev/null && ok "tsconfig noImplicitReturns"    || fail "tsconfig noImplicitReturns missing"
 jq -e '.compilerOptions.noFallthroughCasesInSwitch' "$P1/tsconfig.json">/dev/null && ok "tsconfig noFallthroughCasesInSwitch" || fail "tsconfig missing"
 jq -e '.compilerOptions.forceConsistentCasingInFileNames' "$P1/tsconfig.json" >/dev/null && ok "tsconfig forceConsistentCasingInFileNames" || fail "tsconfig missing"
+jq -e '.exclude | index("**/*.spec.ts")' "$P1/tsconfig.json" >/dev/null && ok "tsconfig excludes scaffolded specs" || fail "tsconfig does not exclude specs"
 jq -e '.compilerOptions.esModuleInterop' "$P1/tsconfig.json"          >/dev/null && ok "tsconfig esModuleInterop"      || fail "tsconfig esModuleInterop missing"
 # lib/ holds the shipped outcome pattern and lib is a source root, so the
 # include has to reach it and rootDir has to stay unset: a single rootDir
@@ -265,6 +272,8 @@ rm "$P1/src/utils/vocabulary.util.ts"
 cd "$P1" && "$GRIMUAH" add validators 2>/dev/null || true
 test -d "$P1/src/validators" && ok "add: creates dir" || fail "add: no dir"
 test -f "$P1/src/validators/example.validator.ts" && ok "add: example.validator.ts" || fail "add: no example"
+test -f "$P1/src/validators/example.validator.spec.ts" && ok "add: spec beside the example" || fail "add: no spec"
+jq -e '[.surfaces[] | select(.name=="validators") | .innateMembers[]] | index(".regex-patterns.ts")' "$P1/architecture.config.json" >/dev/null && ok "add: regex-patterns innate" || fail "add: regex-patterns missing"
 jq -e '.surfaces[] | select(.name=="validators")' "$P1/architecture.config.json" >/dev/null && ok "add: surface in config" || fail "add: missing from config"
 test "$(jq -c '.surfaces[] | select(.name=="validators") | .allowedImports' "$P1/architecture.config.json")" = "[]" && ok "add: no imports the DAG already implies" || fail "add: wrote a redundant allowedImports entry"
 

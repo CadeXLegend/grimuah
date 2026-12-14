@@ -280,7 +280,7 @@ this is where a same-dagOrder grant or a shallow-to-deep grant is written down
   "depth": 1,
   "dagOrder": 1,
   "suffixes": [".service.ts"],
-  "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+  "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
   "allowedImports": []
 }
 ```
@@ -317,7 +317,7 @@ grimuah generates this file into every scaffolded project, it is not part of thi
       "depth": 1,
       "dagOrder": 1,
       "suffixes": [".service.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     },
     {
@@ -326,7 +326,7 @@ grimuah generates this file into every scaffolded project, it is not part of thi
       "depth": 1,
       "dagOrder": 2,
       "suffixes": [".component.ts"],
-      "innateMembers": [".types.ts", ".config.ts", ".spec.ts"],
+      "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
       "allowedImports": []
     }
   ],

@@ -664,7 +664,7 @@ pub const chained_cast = "chained 'as' casts bypass type safety; use a single ca
 pub const reexport = "do not proxy re-export; every export must originate from the file that defines it";
 pub const as_const = "Deprecated compatibility entry. This rule has no effect; const objects and `as const` are allowed.";
 pub const enum_declaration = "Do not use TypeScript enum declarations. Use a named constant object for runtime values, or a literal union for types.";
-pub const throw_stmt = "do not use throw; all errors must flow through OperationOutcome. see lib/outcome.ts";
+pub const throw_stmt = "do not use throw; all errors must flow through `Outcome`. see lib/outcome.ts";
 pub const bare_catch = "do not use bare catch with silent failure; log the error or return an Outcome";
 pub const silent_catch = "catch block must handle or log the error, not silently discard it";
 
@@ -674,6 +674,7 @@ pub const silent_catch = "catch block must handle or log the error, not silently
 pub const max_nesting_depth = "This block is nested {d} levels deep. Return early or extract a helper.";
 pub const max_parameters = "This function takes {d} parameters. Group them into a named readonly type, or split the function.";
 pub const lowercase_copy = "This copy starts lowercase. Capitalise the first letter of the sentence.";
+pub const undocumented_regex_pattern = "This regex carries no JSDoc block. Add a `/** */` comment above it naming what it matches and its capture groups.";
 pub const boolean_flag_argument = "This call passes a bare boolean literal. Name the behaviour instead, or pass a named enum value.";
 pub const max_function_lines = "This function body is {d} lines long. Extract each distinct job into a named function.";
 pub const nested_ternary = "This conditional expression contains another conditional expression. Extract the inner decision into a named helper or a lookup.";
@@ -912,6 +913,14 @@ pub const all = [_]Rule{
         .message = lowercase_copy,
         .oracle = false,
         .match = cosmetic.checkLowercaseCopy,
+    },
+    .{
+        .name = "undocumented-regex-pattern",
+        .layer = .cosmetic,
+        .severity = .warn,
+        .message = undocumented_regex_pattern,
+        .oracle = false,
+        .match = cosmetic.checkUndocumentedRegexPattern,
     },
     .{
         .name = "boolean-flag-argument",

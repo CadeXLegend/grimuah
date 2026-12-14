@@ -66,6 +66,13 @@ too: `await-in-loop.ts`, `boolean-flag-argument.ts`,
 each one trips its rule and pins the shapes that rule must leave alone, and the
 two named `.config.ts` are the pair whose rules read the file's own name
 
+`undocumented-regex-pattern.regex-patterns.ts` pins the JSDoc requirement added
+after that catalogue: a block above the declaration, a multiline block, and a
+block on each table member all pass, while a bare pattern, an empty block, an
+empty gutter and a `//` line comment all report. the fixture keeps a documented
+member ahead of a bare one, because the boundary that decides what counts as
+above the pattern is the comma as well as the statement end
+
 `require-enum-over-literal-union.service.ts` retains its historical filename.
 The former rule read the `<name>.<kind>.ts` suffix as part of its scope.
 The compatibility ID `literal-union-enum` now reports nothing. Type-only literal unions are allowed.

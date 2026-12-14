@@ -59,7 +59,7 @@ Set the stage in `architecture.config.json` by turning the not-yet-adopted layer
 - `as-const`, `literal-union-enum`, and `enum-placement` remain DEPRECATED NO-OP compatibility IDs. Existing toggles and exemptions parse but cannot disable `enum-declaration` or `constant-object-placement`. Use the new IDs for their own toggles or exemptions.
 - Generated compiler configs and the repository template compiler config enable `erasableSyntaxOnly: true`. Preserve this compiler guard against non-erasable syntax. Node 24's optional transform flag does not change the flag-free policy, and Node 26 removed that flag.
 - Ambient third-party enum contracts are not executable declarations. Preserve them, Zig enums, historical descriptions, and intentional enum-negative fixtures.
-- The generator leaves one `example<suffix>.ts` per added surface. Delete it in an existing directory, and remember the surface still counts as a singleton until a real second file lands.
+- The generator leaves one `example<suffix>.ts` per surface, plus the spec beside it. Delete both in an existing directory, and remember the surface still counts as a singleton until a second real file lands.
 - `grimuah add` never moves or renames files. Registering a surface and renaming its contents are two separate passes.
 - `grimuah check` in a directory with no config, or in a subdirectory of the repo, does not walk upward looking for one. Run it at the root.
 - Turning a layer off does not silence the surface and edge model entirely: the firewall and singleton checks live in the pre-pass tier, and the structural toggle is the switch over them, so keep `structural` on from stage one.

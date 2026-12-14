@@ -4,7 +4,7 @@ every rule `grimuah check` can report, grouped by the layer that gates it
 
 [README.md](README.md) has the quickstart, [CONCEPTS.md](CONCEPTS.md) defines the surfaces and the dag, and [PHILOSOPHY.md](PHILOSOPHY.md) explains why the rules exist
 
-58 rules ship today: 53 project rules across four configurable layers, plus 5 hygiene rules that run whenever the engine runs
+59 rules ship today: 54 project rules across four configurable layers, plus 5 hygiene rules that run whenever the engine runs
 
 deprecated no-op compatibility IDs appear separately and never report findings
 
@@ -70,6 +70,7 @@ surface-level readability and naming consistency
 | `duplicated-user-facing-copy`    | warn     | a sentence written in three or more files lives once in the owning `.config.ts`, or as a named constant while that config is not yet earned |
 | `repeated-inline-copy`           | warn     | a sentence written twice in one file is declared once as a named constant, or in the owning `.config.ts` once that config is earned |
 | `literal-duplicating-config-value` | warn   | a literal retyping a value the owning `.config.ts` declares references the named constant or object member instead                          |
+| `undocumented-regex-pattern`     | warn     | a regex in a `*.regex-patterns.ts` module carries a `/** */` block with at least one line naming what it matches, because a bare pattern cannot be read or maintained |
 
 the two copy rules use the same config gate as `constant-object-placement`
 

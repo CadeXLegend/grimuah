@@ -92,7 +92,117 @@ fn lineAt(content: []const u8, offset: usize) u32 {
     return line;
 }
 
+const regex_patterns_suffix = ".regex-patterns.ts";
+
+/// a regex in a `*.regex-patterns.ts` module carries a JSDoc block above it,
+/// which is where the pattern's purpose and its capture groups are named
+///
+/// the block may sit above the declaration rather than the literal, so
+/// `/** ... */ export const slug = /re/` counts and a bare `const slug = /re/`
+/// does not. a block above an enclosing object documents the object rather than
+/// each member, so every member of a table carries its own. a file written
+/// without semicolons lets a block above an earlier statement reach a later
+/// regex, which is a tolerance of this reader rather than a verdict
+pub fn checkUndocumentedRegexPattern(context: *const root.Context) !void {
+    if (!std.mem.endsWith(u8, context.path, regex_patterns_suffix)) return;
+    for (context.tokens, 0..) |token, index| {
+        if (token.kind != .regex) continue;
+        if (documentedAbove(context.source, context.tokens, index)) continue;
+        try context.report(token.line, .cosmetic, root.undocumented_regex_pattern, context.rule.?.severity);
+    }
+}
+
+/// whether a `/** */` block with at least one non-empty line stands above this
+/// regex, with no statement or member boundary between the two
+fn documentedAbove(source: []const u8, tokens: []const Token, regex_index: usize) bool {
+    const literal = tokens[regex_index];
+    const floor = statementFloor(tokens, regex_index);
+    const literal_start: usize = literal.start;
+    if (literal_start <= floor or literal_start > source.len) return false;
+
+    const window = source[floor..literal_start];
+    const opened_at = std.mem.lastIndexOf(u8, window, "/**") orelse return false;
+    const body = window[opened_at + "/**".len ..];
+    const closed_at = std.mem.indexOf(u8, body, "*/") orelse return false;
+    return hasDescriptionLine(body[0..closed_at]);
+}
+
+/// the byte after the nearest `;`, `{`, `}` or `,` before this token, which is
+/// where the statement, the member or the declarator holding the regex begins.
+/// the comma matters: without it a documented member lends its JSDoc to the next
+/// member of the same table, which would pass an undocumented pattern
+fn statementFloor(tokens: []const Token, regex_index: usize) usize {
+    var index = regex_index;
+    while (index > 0) {
+        index -= 1;
+        const token = tokens[index];
+        if (token.kind != .punct) continue;
+        if (token.isPunct(";") or token.isPunct("{") or token.isPunct("}") or token.isPunct(",")) return token.end;
+    }
+    return 0;
+}
+
+/// whether any line survives the `*` gutter, so `/** */` and `/**\n *\n */`
+/// both report while one word is enough to document a pattern
+fn hasDescriptionLine(body: []const u8) bool {
+    var lines = std.mem.splitScalar(u8, body, '\n');
+    while (lines.next()) |line| {
+        const trimmed = std.mem.trim(u8, line, " \t\r");
+        const gutted = if (std.mem.startsWith(u8, trimmed, "*")) trimmed[1..] else trimmed;
+        if (std.mem.trim(u8, gutted, " \t\r").len > 0) return true;
+    }
+    return false;
+}
+
 const probe = @import("probe.zig");
+
+test "a regex in a regex-patterns module is documented by a JSDoc block above it" {
+    const documented =
+        \\/** matches a slug, one capture group per word */
+        \\export const slug = /^[a-z]+$/;
+        \\
+        \\/**
+        \\ * matches a uuid
+        \\ */
+        \\export const id = /^[0-9a-f]+$/;
+        \\
+        \\export const Patterns = {
+        \\  /** matches an email */
+        \\  email: /^[^@]+@[^@]+$/,
+        \\};
+        \\
+    ;
+    try probe.expect(.cosmetic, "probe.regex-patterns.ts", documented, &.{});
+
+    // an empty block, a bare line comment, and a block above the table document
+    // neither their pattern nor a member, and the first pattern has no block at all
+    const bare =
+        \\export const slug = /^[a-z]+$/;
+        \\
+        \\/** */
+        \\export const emptyBlock = /^[0-9]+$/;
+        \\
+        \\// a line comment is not a JSDoc block
+        \\export const commented = /^[a-z]+$/;
+        \\
+        \\/** documents the table, not each member */
+        \\export const Patterns = {
+        \\  /** documents only the email */
+        \\  email: /^[^@]+@[^@]+$/,
+        \\  uuid: /^[0-9a-f-]+$/,
+        \\};
+        \\
+    ;
+    try probe.expect(.cosmetic, "probe.regex-patterns.ts", bare, &.{
+        "1: " ++ root.undocumented_regex_pattern,
+        "4: " ++ root.undocumented_regex_pattern,
+        "7: " ++ root.undocumented_regex_pattern,
+        "13: " ++ root.undocumented_regex_pattern,
+    });
+
+    // the same source in a module that is not a regex-patterns module is left alone
+    try probe.expect(.cosmetic, "probe.ts", bare, &.{});
+}
 
 test "copy in a config file that starts lowercase is reported" {
     const source =
