@@ -1,9 +1,10 @@
 # patterns
 
-living documentation of how a surface is composed. `grimuah init` does not copy
-these files, and no project depends on them.
+living documentation of how a surface is composed
 
-read `services/` in order. it holds every resident type one surface can carry:
+`grimuah init` does not copy these files, and no project depends on them
+
+read `services/` in order, since it holds every resident type one surface can carry
 
 | file | role |
 | --- | --- |
@@ -13,23 +14,19 @@ read `services/` in order. it holds every resident type one surface can carry:
 | `accounts.service.ts` | the implementation, importing the three above |
 | `accounts.spec.ts` | the test |
 
-`accounts.service.ts` is the module. its declaration siblings are
-`accounts.config.ts`, `accounts.types.ts`, `accounts.regex-patterns.ts` and
-`accounts.spec.ts`, named by the stem before the first dot.
+`accounts.service.ts` is the module, and its declaration siblings are `accounts.config.ts`, `accounts.types.ts`, `accounts.regex-patterns.ts` and `accounts.spec.ts`, named by the stem before the first dot
 
-every innate member, including `.regex-patterns.ts`, is legal in every surface.
-the same set works in `components/`, `pages/`, `db/` or a surface of your own,
-with only the behaviour suffix changing.
+every innate member, including `.regex-patterns.ts`, is legal in every surface, so the same set works in `components/`, `pages/`, `db/` or a surface of your own, with only the behaviour suffix changing
 
 ## what the compiler checks
 
-`patterns/**/*.ts` is in the repository `tsconfig.json` and is typechecked with
-everything else.
+`patterns/**/*.ts` is in the repository `tsconfig.json` and is typechecked with everything else
 
-`accounts.spec.ts` is excluded from that include, because the repository carries
-no `@types/node` and the test imports `node:test`. run it with:
+`accounts.spec.ts` is excluded from that include, because the repository carries no `@types/node` and the test imports `node:test`, so run it directly
 
-    node --test patterns/**/*.spec.ts
+```
+node --test patterns/**/*.spec.ts
+```
 
 ## the rules these files follow
 
