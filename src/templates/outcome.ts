@@ -81,29 +81,37 @@ export type Outcome<
 
 /* ── generic failure reasons ──────────────────────────────────── */
 
-export enum ArrayFailureReason {
-  IndexOutOfBounds = "IndexOutOfBounds",
-  EmptyArray = "EmptyArray",
-}
+export const ArrayFailureReason = Object.freeze({
+  IndexOutOfBounds: "IndexOutOfBounds",
+  EmptyArray: "EmptyArray",
+} as const);
+export type ArrayFailureReason =
+  (typeof ArrayFailureReason)[keyof typeof ArrayFailureReason];
 
-export enum OperationFailureReason {
-  NotFound = "NotFound",
-  ValidationError = "ValidationError",
-  ApiError = "ApiError",
-  Timeout = "Timeout",
-}
+export const OperationFailureReason = Object.freeze({
+  NotFound: "NotFound",
+  ValidationError: "ValidationError",
+  ApiError: "ApiError",
+  Timeout: "Timeout",
+} as const);
+export type OperationFailureReason =
+  (typeof OperationFailureReason)[keyof typeof OperationFailureReason];
 
-export enum InputFailureReason {
-  EmptyValue = "EmptyValue",
-  InvalidFormat = "InvalidFormat",
-}
+export const InputFailureReason = Object.freeze({
+  EmptyValue: "EmptyValue",
+  InvalidFormat: "InvalidFormat",
+} as const);
+export type InputFailureReason =
+  (typeof InputFailureReason)[keyof typeof InputFailureReason];
 
 // the absence vocabulary, so a missing value reads the same at every surface
 // instead of each one inventing its own word for nothing being there
-export enum AbsenceFailureReason {
-  Missing = "Missing",
-  NotConfigured = "NotConfigured",
-}
+export const AbsenceFailureReason = Object.freeze({
+  Missing: "Missing",
+  NotConfigured: "NotConfigured",
+} as const);
+export type AbsenceFailureReason =
+  (typeof AbsenceFailureReason)[keyof typeof AbsenceFailureReason];
 
 /* ── helper: array bounds ─────────────────────────────────────── */
 
@@ -218,9 +226,11 @@ export const attemptAsync = async <TFailureReason extends string, TSuccess>(
 
 /* ── helper: safe JSON parsing, never throws ─────────────────── */
 
-export enum JsonParseFailureReason {
-  InvalidJson = "InvalidJson",
-}
+export const JsonParseFailureReason = Object.freeze({
+  InvalidJson: "InvalidJson",
+} as const);
+export type JsonParseFailureReason =
+  (typeof JsonParseFailureReason)[keyof typeof JsonParseFailureReason];
 
 export type SafeJsonParseOutcome<T> = ValuedOutcome<JsonParseFailureReason, T>;
 

@@ -36,7 +36,10 @@ filter_findings() {
   grep -E '^[^:]*:[0-9]+: \[[a-z]+\] ' || true
 }
 canonical() {
-  sed -E 's#^\./##' | sort
+  # the collation is pinned because the fixture is compared byte for byte and a
+  # runner's locale is not ours to assume: en_GB ignores the punctuation that
+  # separates `barecatch.ts` from `barecatch-ws.ts`, C orders them by byte
+  sed -E 's#^\./##' | LC_ALL=C sort
 }
 
 # grimuah's own rules over the fixtures that pin biome's plugin semantics

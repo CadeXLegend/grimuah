@@ -102,6 +102,31 @@ pub fn writeExecutableFile(io: std.Io, path: []const u8, content: []const u8) !v
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = path, .data = content, .flags = .{ .permissions = .executable_file } });
 }
 
+/// the spec beside a scaffolded module, so a surface is never left holding one
+/// file. `example.service.ts` is tested by `example.service.spec.ts`, and the
+/// name carries the surface so no two specs repeat one finding
+pub fn writeExampleSpec(io: std.Io, allocator: std.mem.Allocator, dir_path: []const u8, suffix: []const u8, surface_name: []const u8) !void {
+    const extension = ".ts";
+    if (!std.mem.endsWith(u8, suffix, extension)) return;
+    const kind = suffix[0 .. suffix.len - extension.len];
+
+    const spec_name = try std.fmt.allocPrint(allocator, "example{s}.spec.ts", .{kind});
+    defer allocator.free(spec_name);
+
+    const content = try std.fmt.allocPrint(allocator,
+        \\import {{ test }} from 'node:test';
+        \\
+        \\// placeholder: put this surface's first real assertion here
+        \\test('the {s} surface is wired', () => {{}});
+        \\
+    , .{surface_name});
+    defer allocator.free(content);
+
+    var spec_path_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const spec_path = try std.fmt.bufPrint(&spec_path_buf, "{s}/{s}", .{ dir_path, spec_name });
+    try writeFile(io, spec_path, content);
+}
+
 fn isTextFile(name: []const u8) bool {
     const text_extensions = [_][]const u8{
         ".ts",   ".tsx",  ".js",       ".jsx", ".json",

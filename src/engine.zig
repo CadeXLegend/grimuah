@@ -1060,7 +1060,7 @@ fn collectCopySites(
     }
 }
 
-/// every string value an enum of a `.config.ts` file declares
+/// String values declared by enums and named const objects in a `.config.ts`.
 ///
 /// the values come off the TOKEN stream because the front-end models `enum` as a childless
 /// declaration: it keeps the keyword and the name and builds no member. the walk IS the
@@ -1081,14 +1081,25 @@ fn collectConfigEnumValues(
     allocator: std.mem.Allocator,
     tokens: []const ts.Token,
     source: []const u8,
+    module: *const ir.Module,
     values: *std.ArrayList(rules.ConfigEnumValue),
 ) !void {
+    var objects = config_weight.ConstantObjects{ .module = module, .tokens = tokens, .source = source };
+    var next_object = objects.next();
     for (tokens, 0..) |token, index| {
+        if (next_object) |object| {
+            if (object.name == index) {
+                try appendConfigConstantValues(allocator, tokens, source, object, values);
+                next_object = objects.next();
+            }
+        }
         if (token.kind != .word or !token.isWord("enum")) continue;
 
-        const name_index = nextWord(tokens, index + 1) orelse continue;
+        const name_index = index + 1;
+        if (name_index + 1 >= tokens.len or tokens[name_index].kind != .word) continue;
         const enum_name = tokens[name_index].text;
-        const open = rule_tokens.nextPunct(tokens, name_index + 1, "{") orelse continue;
+        const open = name_index + 1;
+        if (!tokens[open].isPunct("{")) continue;
         const close = rule_tokens.matchingBracket(tokens, open) orelse continue;
 
         var member_start = open + 1;
@@ -1110,6 +1121,50 @@ fn collectConfigEnumValues(
         }
         try appendConfigValue(allocator, tokens, source, enum_name, member_start, close, values);
     }
+}
+
+fn appendConfigConstantValues(
+    allocator: std.mem.Allocator,
+    tokens: []const ts.Token,
+    source: []const u8,
+    object: config_weight.ConstantObject,
+    values: *std.ArrayList(rules.ConfigEnumValue),
+) !void {
+    var member_start = object.open + 1;
+    while (member_start < object.close) {
+        const member = config_weight.constantMember(tokens, source, member_start, object.close).?;
+        if (rule_tokens.literalSite(tokens, source, member.value)) |raw| {
+            const buffer = try allocator.alloc(u8, raw.len);
+            defer allocator.free(buffer);
+            const cooked = ts.decodeStringLiteral(buffer, raw);
+            const key = tokens[member.key];
+            const key_buffer = try allocator.alloc(u8, key.text.len);
+            defer allocator.free(key_buffer);
+            const name = if (key.kind == .string)
+                key_buffer[0..ts.decodeStringLiteral(key_buffer, key.text).len]
+            else
+                key.text;
+            const owner = if (isReferenceIdentifier(name))
+                try std.fmt.allocPrint(allocator, "{s}.{s}", .{ tokens[object.name].text, name })
+            else
+                try std.fmt.allocPrint(allocator, "{s}[{s}]", .{ tokens[object.name].text, key.text });
+            errdefer allocator.free(owner);
+            const value = try allocator.dupe(u8, buffer[0..cooked.len]);
+            errdefer allocator.free(value);
+            try values.append(allocator, .{ .value = value, .owner = owner });
+        }
+        member_start = member.end + 1;
+    }
+}
+
+fn isReferenceIdentifier(name: []const u8) bool {
+    if (name.len == 0) return false;
+    for (name, 0..) |byte, index| {
+        if (std.ascii.isAlphabetic(byte) or byte == '_' or byte == '$') continue;
+        if (index > 0 and std.ascii.isDigit(byte)) continue;
+        return false;
+    }
+    return true;
 }
 
 /// whether the punctuation `text` separates two members of an enum body
@@ -1147,15 +1202,6 @@ fn appendConfigValue(
         .value = try allocator.dupe(u8, buffer[0..cooked.len]),
         .owner = owner,
     });
-}
-
-/// the first word at or after `from`, which is how an enum's own name is read
-fn nextWord(tokens: []const ts.Token, from: usize) ?usize {
-    var index = from;
-    while (index < tokens.len) : (index += 1) {
-        if (tokens[index].kind == .word) return index;
-    }
-    return null;
 }
 
 /// the first occurrence of the punctuation `text` in `start..end`
@@ -1933,7 +1979,9 @@ pub fn lintContent(
     defer if (teardown == .owned) {
         if (parsed) |*module| module.deinit();
     };
-    if (rules.needsTree(cfg, hygiene)) {
+    const needs_config_tree = rules.needsCopyOwners(cfg, hygiene) or
+        (rules.needsConfigValues(cfg, hygiene) and std.mem.endsWith(u8, rel_path, ".config.ts"));
+    if (rules.needsTree(cfg, hygiene) or needs_config_tree) {
         parsed = ts.parseTokens(frontend_allocator, content, tokens) catch null;
     }
 
@@ -2008,7 +2056,7 @@ pub fn lintContent(
         // the file's config weight comes with the copy sites, because the copy rule is the one
         // reader of it and this is the gate that rule already runs under: a second pass of the
         // token stream for a count nothing else reads would be paid for by every project
-        contribution.project.config_weight = config_weight.entries(tokens, content);
+        contribution.project.config_weight = config_weight.entries(tokens, content, if (parsed) |*module| module else null);
         contribution.project.config_sibling_exists = config_weight.siblingConfigExists(run_paths, rel_path);
     }
 
@@ -2018,7 +2066,7 @@ pub fn lintContent(
     // the other
     if (rules.needsConfigValues(cfg, hygiene)) {
         if (std.mem.endsWith(u8, rel_path, ".config.ts")) {
-            try collectConfigEnumValues(finding_allocator, tokens, content, &contribution.project.config_values);
+            if (parsed) |*module| try collectConfigEnumValues(finding_allocator, tokens, content, module, &contribution.project.config_values);
         }
         try collectLiteralValues(finding_allocator, tokens, content, &contribution.project.literal_values);
     }
@@ -2056,6 +2104,72 @@ pub fn lintContent(
 // ── tests ────────────────────────────────────────────────────────────────────
 
 const testing = std.testing;
+
+test "constant object metadata cooks values and retains named owners" {
+    const source =
+        \\export const Status = { Active: 'act\u0069ve', 'Esc\u0061ped': 'it\'s ready', Count: 3, Enabled: true } as const;
+        \\export const Frozen = Object.freeze({ Ready: `ready`, Off: false } as const);
+        \\export const PlainFrozen = Object.freeze({ Sealed: 'sealed', Count: 2 });
+        \\enum Legacy { Old = 'active' }
+        \\
+    ;
+    const allocator = testing.allocator;
+    var line: u32 = 1;
+    const tokens = try ts.tokenize(allocator, source, &line);
+    defer allocator.free(tokens);
+    var values: std.ArrayList(rules.ConfigEnumValue) = .empty;
+    defer {
+        for (values.items) |value| {
+            allocator.free(value.value);
+            allocator.free(value.owner);
+        }
+        values.deinit(allocator);
+    }
+    var module = try ts.parseTokens(allocator, source, tokens);
+    defer module.deinit();
+    try collectConfigEnumValues(allocator, tokens, source, &module, &values);
+    try testing.expectEqual(@as(usize, 5), values.items.len);
+    try testing.expectEqualStrings("Status.Active", values.items[0].owner);
+    try testing.expectEqualStrings("active", values.items[0].value);
+    try testing.expectEqualStrings("Status.Escaped", values.items[1].owner);
+    try testing.expectEqualStrings("it's ready", values.items[1].value);
+    try testing.expectEqualStrings("Frozen.Ready", values.items[2].owner);
+    try testing.expectEqualStrings("ready", values.items[2].value);
+    try testing.expectEqualStrings("PlainFrozen.Sealed", values.items[3].owner);
+    try testing.expectEqualStrings("sealed", values.items[3].value);
+    // Preserve declaration order when legacy and object owners share a value.
+    try testing.expectEqualStrings("Legacy.Old", values.items[4].owner);
+}
+
+test "constant object metadata excludes nested dynamic spread and textual lookalikes" {
+    const source =
+        \\export const Nested = { A: { B: 'nested' } } as const;
+        \\export const Dynamic = { A: pick('dynamic', 'other') } as const;
+        \\export const Mixed = { A: 'not-owned', B: pick() } as const;
+        \\export const Spread = { A: 'spread', ...other } as const;
+        \\export const FrozenDynamic = Object.freeze({ A: pick('dynamic') });
+        \\export const FrozenArray = Object.freeze(['array', 'tuple'] as const);
+        \\export const FrozenPlainArray = Object.freeze(['array', 'tuple']);
+        \\export const Computed = { [key]: 'computed' } as const;
+        \\const ordinary = { enum: true };
+        \\function afterProperty() { const bogus = 'not-owned'; }
+        \\function local() { const Local = { A: 'local' } as const; }
+        \\declare module 'remote' { export const Ambient = { A: 'ambient' } as const; }
+        \\// export const Comment = { A: 'comment' } as const;
+        \\const text = "const Fake = { A: 'fake' } as const;";
+        \\
+    ;
+    const allocator = testing.allocator;
+    var line: u32 = 1;
+    const tokens = try ts.tokenize(allocator, source, &line);
+    defer allocator.free(tokens);
+    var values: std.ArrayList(rules.ConfigEnumValue) = .empty;
+    defer values.deinit(allocator);
+    var module = try ts.parseTokens(allocator, source, tokens);
+    defer module.deinit();
+    try collectConfigEnumValues(allocator, tokens, source, &module, &values);
+    try testing.expectEqual(@as(usize, 0), values.items.len);
+}
 
 test "a generic satisfies expression does not turn the following if into a call" {
     const allocator = testing.allocator;

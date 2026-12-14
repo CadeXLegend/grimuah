@@ -92,7 +92,117 @@ fn lineAt(content: []const u8, offset: usize) u32 {
     return line;
 }
 
+const regex_patterns_suffix = ".regex-patterns.ts";
+
+/// a regex in a `*.regex-patterns.ts` module carries a JSDoc block above it,
+/// which is where the pattern's purpose and its capture groups are named
+///
+/// the block may sit above the declaration rather than the literal, so
+/// `/** ... */ export const slug = /re/` counts and a bare `const slug = /re/`
+/// does not. a block above an enclosing object documents the object rather than
+/// each member, so every member of a table carries its own. a file written
+/// without semicolons lets a block above an earlier statement reach a later
+/// regex, which is a tolerance of this reader rather than a verdict
+pub fn checkUndocumentedRegexPattern(context: *const root.Context) !void {
+    if (!std.mem.endsWith(u8, context.path, regex_patterns_suffix)) return;
+    for (context.tokens, 0..) |token, index| {
+        if (token.kind != .regex) continue;
+        if (documentedAbove(context.source, context.tokens, index)) continue;
+        try context.report(token.line, .cosmetic, root.undocumented_regex_pattern, context.rule.?.severity);
+    }
+}
+
+/// whether a `/** */` block with at least one non-empty line stands above this
+/// regex, with no statement or member boundary between the two
+fn documentedAbove(source: []const u8, tokens: []const Token, regex_index: usize) bool {
+    const literal = tokens[regex_index];
+    const floor = statementFloor(tokens, regex_index);
+    const literal_start: usize = literal.start;
+    if (literal_start <= floor or literal_start > source.len) return false;
+
+    const window = source[floor..literal_start];
+    const opened_at = std.mem.lastIndexOf(u8, window, "/**") orelse return false;
+    const body = window[opened_at + "/**".len ..];
+    const closed_at = std.mem.indexOf(u8, body, "*/") orelse return false;
+    return hasDescriptionLine(body[0..closed_at]);
+}
+
+/// the byte after the nearest `;`, `{`, `}` or `,` before this token, which is
+/// where the statement, the member or the declarator holding the regex begins.
+/// the comma matters: without it a documented member lends its JSDoc to the next
+/// member of the same table, which would pass an undocumented pattern
+fn statementFloor(tokens: []const Token, regex_index: usize) usize {
+    var index = regex_index;
+    while (index > 0) {
+        index -= 1;
+        const token = tokens[index];
+        if (token.kind != .punct) continue;
+        if (token.isPunct(";") or token.isPunct("{") or token.isPunct("}") or token.isPunct(",")) return token.end;
+    }
+    return 0;
+}
+
+/// whether any line survives the `*` gutter, so `/** */` and `/**\n *\n */`
+/// both report while one word is enough to document a pattern
+fn hasDescriptionLine(body: []const u8) bool {
+    var lines = std.mem.splitScalar(u8, body, '\n');
+    while (lines.next()) |line| {
+        const trimmed = std.mem.trim(u8, line, " \t\r");
+        const gutted = if (std.mem.startsWith(u8, trimmed, "*")) trimmed[1..] else trimmed;
+        if (std.mem.trim(u8, gutted, " \t\r").len > 0) return true;
+    }
+    return false;
+}
+
 const probe = @import("probe.zig");
+
+test "a regex in a regex-patterns module is documented by a JSDoc block above it" {
+    const documented =
+        \\/** matches a slug, one capture group per word */
+        \\export const slug = /^[a-z]+$/;
+        \\
+        \\/**
+        \\ * matches a uuid
+        \\ */
+        \\export const id = /^[0-9a-f]+$/;
+        \\
+        \\export const Patterns = {
+        \\  /** matches an email */
+        \\  email: /^[^@]+@[^@]+$/,
+        \\};
+        \\
+    ;
+    try probe.expect(.cosmetic, "probe.regex-patterns.ts", documented, &.{});
+
+    // an empty block, a bare line comment, and a block above the table document
+    // neither their pattern nor a member, and the first pattern has no block at all
+    const bare =
+        \\export const slug = /^[a-z]+$/;
+        \\
+        \\/** */
+        \\export const emptyBlock = /^[0-9]+$/;
+        \\
+        \\// a line comment is not a JSDoc block
+        \\export const commented = /^[a-z]+$/;
+        \\
+        \\/** documents the table, not each member */
+        \\export const Patterns = {
+        \\  /** documents only the email */
+        \\  email: /^[^@]+@[^@]+$/,
+        \\  uuid: /^[0-9a-f-]+$/,
+        \\};
+        \\
+    ;
+    try probe.expect(.cosmetic, "probe.regex-patterns.ts", bare, &.{
+        "1: " ++ root.undocumented_regex_pattern,
+        "4: " ++ root.undocumented_regex_pattern,
+        "7: " ++ root.undocumented_regex_pattern,
+        "13: " ++ root.undocumented_regex_pattern,
+    });
+
+    // the same source in a module that is not a regex-patterns module is left alone
+    try probe.expect(.cosmetic, "probe.ts", bare, &.{});
+}
 
 test "copy in a config file that starts lowercase is reported" {
     const source =
@@ -361,7 +471,7 @@ pub fn checkRepeatedInlineCopy(context: *const root.Context) !void {
         // the second half of the message is the owning `.config.ts`, which is where the
         // sentence belongs once the file's vocabulary earns a config and is a detour while it
         // does not. the repeat is reported either way
-        const message = if (config_weight.earnsConfig(context.tokens, context.source, context.paths, context.path))
+        const message = if (config_weight.earnsConfig(context.tokens, context.source, context.module, context.paths, context.path))
             root.repeated_inline_copy
         else
             root.repeated_inline_copy_without_config;
@@ -540,8 +650,8 @@ fn surfaceOfConsumer(path: []const u8) []const u8 {
 
 /// a literal that retypes a value the surface's own `.config.ts` declares
 ///
-/// the enum is the single source of truth for the value, and the literal is a second copy
-/// the compiler cannot keep in step: changing the enum leaves the literal comparing against
+/// The named constant is the source of truth. The literal is a second copy
+/// the compiler cannot keep in step: changing the constant leaves the literal comparing against
 /// the old text, and a reader cannot tell whether the match is deliberate or whether it used
 /// to be a different value
 ///
@@ -709,6 +819,86 @@ test "a literal that retypes a value the surface's own config declares is report
     }, &.{ play, skip, queue, joined, shared, odd, tail });
 }
 
+test "constant object duplicate literals resolve to the direct or frozen owner" {
+    const allocator = std.testing.allocator;
+    const active = try configValueRow(allocator, "src/services/status.service.ts", 1, "Status.Active");
+    defer allocator.free(active);
+    const ready = try configValueRow(allocator, "src/services/status.service.ts", 2, "Frozen.Ready");
+    defer allocator.free(ready);
+    const progress = try configValueRow(allocator, "src/services/status.service.ts", 7, "Status['in-progress']");
+    defer allocator.free(progress);
+    const quoted = try configValueRow(allocator, "src/services/status.service.ts", 8, "Status['can\\'t-stop']");
+    defer allocator.free(quoted);
+    const sealed = try configValueRow(allocator, "src/services/status.service.ts", 9, "PlainFrozen.Sealed");
+    defer allocator.free(sealed);
+    try probe.expectProject(.cosmetic, &.{
+        .{ .path = "src/services/status.service.config.ts", .content =
+        \\export const Status = { Active: 'act\u0069ve', 'in-progress': 'progress', 'can\'t-stop': 'quoted', Count: 3, Enabled: true } as const;
+        \\export const Frozen = Object.freeze({ Ready: `ready` } as const);
+        \\export type Frozen = typeof Frozen[keyof typeof Frozen];
+        \\export const PlainFrozen = Object.freeze({ Sealed: 'sealed' });
+        \\export const Nested = { A: { B: 'nested' } } as const;
+        \\export const Dynamic = { A: pick('dynamic') } as const;
+        \\export const Spread = { ...other, A: 'spread' } as const;
+        \\// export const Fake = { A: 'fake' } as const;
+        \\
+        },
+        .{ .path = "src/services/status.service.ts", .content =
+        \\const active = 'active';
+        \\const ready = 'ready';
+        \\const nested = 'nested';
+        \\const dynamic = 'dynamic';
+        \\const spread = 'spread';
+        \\const fake = 'fake';
+        \\const progress = 'progress';
+        \\const quoted = 'quoted';
+        \\const sealed = 'sealed';
+        \\
+        },
+    }, &.{ active, ready, progress, quoted, sealed });
+}
+
+test "const binding discovery indexes typed and later module bindings only" {
+    const allocator = std.testing.allocator;
+    const path = "src/services/bindings.service.ts";
+    const names = [_][]const u8{ "V.A", "W.B", "Typed.C", "Frozen.D", "Plain.E", "After.F" };
+    var expected: [names.len][]const u8 = undefined;
+    for (names, 0..) |name, i| expected[i] = try configValueRow(allocator, path, @intCast(i + 1), name);
+    defer for (expected) |row| allocator.free(row);
+    try probe.expectProject(.cosmetic, &.{
+        .{ .path = "src/services/bindings.service.config.ts", .content =
+        \\export const n = 0, V = {A:'a'} as const, W = Object.freeze({B:'b'} as const);
+        \\export const Typed: {readonly C:'c'} = {C:'c'} as const;
+        \\export const Frozen: Readonly<{D:'d'}> = Object.freeze({D:'d'} as const);
+        \\export const Plain: Readonly<{E:'e'}> = Object.freeze({E:'e'});
+        \\export type V = typeof V[keyof typeof V];
+        \\export const dynamic = pick<Pair<Left, Right>>(), After = {F:'f'} as const;
+        \\const {Destructured} = {Destructured: {A:'destructured'}} as const;
+        \\const [Tuple] = [{A:'tuple'}] as const;
+        \\const factory = (Parameter = {A:'parameter'} as const) => Parameter;
+        \\function local() { const n = 0, Local = {A:'local'} as const; }
+        \\declare module 'remote' { export const Ambient: {A:'ambient'}; }
+        \\export declare const AmbientTop: {A:'ambient-top'};
+        \\type Only = {readonly A:'type-only'};
+        \\const Dynamic: Readonly<{A:'dynamic'}> = pick();
+        \\const marker = 0;
+        \\export type Following = {readonly A:'following'};
+        \\const tail = pick('tail', Object.freeze({A:'argument'}));
+        \\
+        },
+        .{ .path = path, .content =
+        \\const a = 'a';
+        \\const b = 'b';
+        \\const c = 'c';
+        \\const d = 'd';
+        \\const e = 'e';
+        \\const f = 'f';
+        \\const negatives = ['destructured','tuple','parameter','local','ambient','ambient-top','type-only','dynamic','following','argument'];
+        \\
+        },
+    }, &expected);
+}
+
 test "the two files the detector skips whole are skipped here too, and a surface with no config reports nothing" {
     // the config's own literal would match the value the same file declares, and the
     // declaration file holds a copy of its config's value, so the two whole-file skips are
@@ -717,6 +907,9 @@ test "the two files the detector skips whole are skipped here too, and a surface
     // those surfaces, so the mutation check found that removing either skip changes no row.
     // what this test's `queries.ts` pins instead is the one lookup the rule is written on,
     // and `plain.util.ts` pins the surface with no config of its own to read
+    const allocator = std.testing.allocator;
+    const expected = try configValueRow(allocator, "src/db/queries.ts", 1, "Queries.List");
+    defer allocator.free(expected);
     try probe.expectProject(.cosmetic, &.{
         .{ .path = "src/db/queries.config.ts", .content =
         \\export enum Queries {
@@ -738,7 +931,5 @@ test "the two files the detector skips whole are skipped here too, and a surface
         \\export const listAll = "list all";
         \\
         },
-    }, &.{
-        "src/db/queries.ts:1: This literal duplicates `Queries.List`, which the surface's own `.config.ts` already declares. Reference the enum member instead.",
-    });
+    }, &.{expected});
 }

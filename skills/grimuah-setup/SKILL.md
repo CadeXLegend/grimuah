@@ -29,17 +29,19 @@ Do not use it for an existing TypeScript repo that must adopt grimuah, that is t
 
 5. Install dependencies and commit the scaffold as one commit, so the generator output and your first hand-written file stay separable later. `pnpm install` runs the generated `prepare` script, which wires husky.
 
-6. Expect the first `grimuah check` to fail, and do not treat that as a broken install. `init` writes exactly one `example<suffix>.ts` per surface, and a surface holding one file is a leaf node the singleton rule reports. A three-surface `default` project prints three findings and exits 1 straight out of the generator. Each surface goes quiet once it holds a second real file, including an innate member such as `.types.ts` or `.config.ts`.
+6. The first `grimuah check` already passes. `init` writes an `example<suffix>.ts` per surface and an `example<suffix>.spec.ts` beside it, so no surface is the one-file leaf the singleton rule reports. If a surface does end up holding a single file, the singleton finding means what it says: give it a second real file, merge it into the surface that consumes it, or drop the surface from the config.
 
-7. Keep `grimuah check` out of the pre-commit hook while the project is young. The scaffolded hook runs `pnpm typecheck` and `.husky/check-em-dash.sh` only, for exactly the reason in step 6. Add `grimuah check` to the hook once the repo is clean and stays clean.
+7. The scaffolded hook runs `pnpm typecheck` and `.husky/check-em-dash.sh` only. A fresh scaffold passes `grimuah check`, so adding it to the hook is safe from the first commit rather than something to defer.
 
-8. Grow and shrink the project with the config commands rather than by hand. `grimuah add <surface> [--path <dir>]` creates the directory, a `example<suffix>.ts` file, and the config entry at the deepest `dagOrder`. `grimuah remove <surface>` deletes the directory and strips the surface from every `allowedImports` list. `grimuah upgrade` finds the closest preset, adds the surfaces it has and the project lacks, and leaves custom surfaces and layer or rule toggles alone.
+8. Grow and shrink the project with the config commands rather than by hand. `grimuah add <surface> [--path <dir>]` creates the directory, an `example<suffix>.ts` with its spec beside it, and the config entry at the deepest `dagOrder`. `grimuah remove <surface>` deletes the directory and strips the surface from every `allowedImports` list. `grimuah upgrade` finds the closest preset, adds the surfaces it has and the project lacks, and leaves custom surfaces and layer or rule toggles alone.
 
 9. Verify the install before writing code: `grimuah rules` prints the rule table, which proves the binary runs.
 
 ## Pitfalls
+- The generated `tsconfig.json` enables `erasableSyntaxOnly: true`. This compiler guard rejects non-erasable syntax, including executable TypeScript enums. Generated failure vocabularies use frozen const objects paired with same-named derived value types.
 - `grimuah check` in a directory with no `architecture.config.json` prints that it could not load the config and tells you to scaffold, it does not lint anything else.
 - The `default` preset has no `rootLib`, so it has no `lib` surface and no `lib/outcome.ts`. A project that wants the outcome pattern needs a preset with `rootLib` enabled, or an added surface.
+- The scaffolded `tsconfig.json` excludes `**/*.spec.ts`, because the scaffolded tests run through node's type stripping and the project carries no `@types/node`. Install `@types/node`, add `"types": ["node"]`, and drop the exclusion when you want the tests typechecked.
 - `grimuah add` writes `// TODO: implement` as the example file body. A surface left with only that file still fails the singleton check, and the comment is not a plan.
 - The generated `.gitignore` ignores `.pi` and `.rpiv`, and keeps `.env.example` while ignoring the other `.env` files.
 - The generated `package.json` declares only husky, typescript and commit-and-tag-version. Nothing else, no test runner and no bundler, so add those yourself.

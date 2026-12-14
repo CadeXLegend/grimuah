@@ -25,6 +25,7 @@ for f in architecture.config.json tsconfig.json package.json .gitignore; do
 done
 for d in utils services components; do
   test -d "$P1/src/$d" && ok "src/$d" || fail "missing src/$d"
+  ls "$P1/src/$d"/*.spec.ts >/dev/null 2>&1 && ok "src/$d: spec" || fail "src/$d: no spec"
 done
 
 s=$(jq '.surfaces | length' "$P1/architecture.config.json"); test "$s" -eq 3 && ok "3 surfaces" || fail "expected 3, got $s"
@@ -32,6 +33,10 @@ dagok "$P1/architecture.config.json" && ok "dagOrder sequential" || fail "dagOrd
 
 # all src/ surfaces have depth 1
 jq -e '[.surfaces[].depth] | map(. == 1) | all' "$P1/architecture.config.json" >/dev/null && ok "all surfaces depth 1" || fail "some surfaces not depth 1"
+
+# every surface ships a spec beside its placeholder, so no surface is a one-file
+# directory and a fresh scaffold clears its own check
+( cd "$P1" && "$GRIMUAH" check >/dev/null 2>&1 ) && ok "fresh scaffold checks clean" || fail "fresh scaffold reports findings"
 
 # ── 2. generated .gitignore ──
 for entry in node_modules/ dist/ .pi .rpiv; do
@@ -52,6 +57,7 @@ jq -e '.scripts.prepare' "$P1/package.json"   >/dev/null && ok "package.json: pr
 jq -e '.scripts.release' "$P1/package.json"   >/dev/null && ok "package.json: release script"  || fail "package.json: release missing"
 jq -e '.devDependencies.husky' "$P1/package.json"       >/dev/null && ok "package.json: husky dep"   || fail "package.json: husky missing"
 jq -e '.devDependencies.typescript' "$P1/package.json"  >/dev/null && ok "package.json: typescript" || fail "package.json: typescript missing"
+jq -e '.scripts.test' "$P1/package.json" >/dev/null && ok "package.json: test script" || fail "package.json: test missing"
 jq -e '.devDependencies["commit-and-tag-version"]' "$P1/package.json" >/dev/null && ok "package.json: commit-and-tag-version" || fail "package.json: catv missing"
 
 # ── 5. init bot ──
@@ -122,6 +128,7 @@ jq -e '.compilerOptions.noPropertyAccessFromIndexSignature' "$P1/tsconfig.json" 
 jq -e '.compilerOptions.noImplicitReturns' "$P1/tsconfig.json"         >/dev/null && ok "tsconfig noImplicitReturns"    || fail "tsconfig noImplicitReturns missing"
 jq -e '.compilerOptions.noFallthroughCasesInSwitch' "$P1/tsconfig.json">/dev/null && ok "tsconfig noFallthroughCasesInSwitch" || fail "tsconfig missing"
 jq -e '.compilerOptions.forceConsistentCasingInFileNames' "$P1/tsconfig.json" >/dev/null && ok "tsconfig forceConsistentCasingInFileNames" || fail "tsconfig missing"
+jq -e '.exclude | index("**/*.spec.ts")' "$P1/tsconfig.json" >/dev/null && ok "tsconfig excludes scaffolded specs" || fail "tsconfig does not exclude specs"
 jq -e '.compilerOptions.esModuleInterop' "$P1/tsconfig.json"          >/dev/null && ok "tsconfig esModuleInterop"      || fail "tsconfig esModuleInterop missing"
 # lib/ holds the shipped outcome pattern and lib is a source root, so the
 # include has to reach it and rootDir has to stay unset: a single rootDir
@@ -131,8 +138,69 @@ jq -e '.compilerOptions.rootDir == null' "$P1/tsconfig.json" >/dev/null && ok "t
 # exactOptionalPropertyTypes is not part of the strict default, so it is stated
 # here: a fresh scaffold of every preset typechecks clean with it on
 jq -e '.compilerOptions.exactOptionalPropertyTypes' "$P1/tsconfig.json" >/dev/null && ok "tsconfig exactOptionalPropertyTypes" || fail "tsconfig exactOptionalPropertyTypes missing"
+jq -e '.compilerOptions.erasableSyntaxOnly' "$P1/tsconfig.json" >/dev/null && ok "tsconfig erasableSyntaxOnly" || fail "tsconfig erasableSyntaxOnly missing"
 # strict should not be explicitly set (it is default in TS 6.0)
 jq '.compilerOptions | has("strict")' "$P1/tsconfig.json" | grep -q false && ok "tsconfig strict not explicit" || fail "tsconfig strict is explicit"
+
+# the shipped pattern must run as native TypeScript without transformation flags
+if node --input-type=module - "$TMPDIR/p3/lib/outcome.ts" <<'JS'
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+const outcome = await import(pathToFileURL(process.argv[2]).href);
+const expected = {
+  ArrayFailureReason: { IndexOutOfBounds: 'IndexOutOfBounds', EmptyArray: 'EmptyArray' },
+  OperationFailureReason: { NotFound: 'NotFound', ValidationError: 'ValidationError', ApiError: 'ApiError', Timeout: 'Timeout' },
+  InputFailureReason: { EmptyValue: 'EmptyValue', InvalidFormat: 'InvalidFormat' },
+  AbsenceFailureReason: { Missing: 'Missing', NotConfigured: 'NotConfigured' },
+  JsonParseFailureReason: { InvalidJson: 'InvalidJson' },
+};
+for (const [name, value] of Object.entries(expected)) {
+  assert.deepEqual(outcome[name], value);
+  assert.ok(Object.isFrozen(outcome[name]));
+}
+assert.deepEqual(outcome.safeJsonParse('{"value":1}'), { succeeded: true, result: { value: 1 } });
+assert.deepEqual(outcome.safeJsonParse('{'), { succeeded: false, reason: 'InvalidJson' });
+JS
+then ok "native TypeScript: generated failure names, values and helper behavior preserved"
+else fail "native TypeScript: generated outcome pattern cannot run unchanged"
+fi
+
+jq '.include = ["lib/**/*.ts"]' "$TMPDIR/p3/tsconfig.json" > "$TMPDIR/p3/tsconfig.reason-types.json"
+cat > "$TMPDIR/p3/lib/reason-types.ts" <<'TS'
+import { ArrayFailureReason, OperationFailureReason, InputFailureReason, AbsenceFailureReason, JsonParseFailureReason } from './outcome.ts';
+const reasons: readonly [ArrayFailureReason, OperationFailureReason, InputFailureReason, AbsenceFailureReason, JsonParseFailureReason] = [
+  ArrayFailureReason.EmptyArray, OperationFailureReason.ApiError, InputFailureReason.InvalidFormat,
+  AbsenceFailureReason.Missing, JsonParseFailureReason.InvalidJson,
+];
+export const invalidJson: JsonParseFailureReason = reasons[4];
+TS
+if "$SCRIPT_DIR/node_modules/.bin/tsc" --project "$TMPDIR/p3/tsconfig.reason-types.json" > "$TMPDIR/reason-types.log" 2>&1; then
+  ok "const vocabulary: all five names retain value and type imports"
+else
+  fail "const vocabulary: generated value and type names changed"
+  tail -20 "$TMPDIR/reason-types.log"
+fi
+printf '\nArrayFailureReason.EmptyArray = "changed";\nconst invalid: ArrayFailureReason = "not-a-reason";\n' >> "$TMPDIR/p3/lib/reason-types.ts"
+if "$SCRIPT_DIR/node_modules/.bin/tsc" --project "$TMPDIR/p3/tsconfig.reason-types.json" > "$TMPDIR/reason-types-negative.log" 2>&1; then
+  fail "const vocabulary: compiler accepted invalid mutation and reason"
+elif grep -q 'TS2540' "$TMPDIR/reason-types-negative.log" && grep -q 'TS2322' "$TMPDIR/reason-types-negative.log"; then
+  ok "const vocabulary: compiler rejects mutation and unknown reasons"
+else
+  fail "const vocabulary: compiler failed for an unrelated reason"
+  tail -20 "$TMPDIR/reason-types-negative.log"
+fi
+rm "$TMPDIR/p3/lib/reason-types.ts" "$TMPDIR/p3/tsconfig.reason-types.json"
+
+for preset in default webapp cli backend bot; do
+  generated="$TMPDIR/erasable-$preset"
+  "$GRIMUAH" init "$generated" --preset "$preset" 2>/dev/null <<< ""
+  if "$SCRIPT_DIR/node_modules/.bin/tsc" --project "$generated/tsconfig.json" > "$TMPDIR/typecheck-$preset.log" 2>&1; then
+    ok "erasable TypeScript: $preset scaffold typechecks"
+  else
+    fail "erasable TypeScript: $preset scaffold does not typecheck"
+    tail -20 "$TMPDIR/typecheck-$preset.log"
+  fi
+done
 
 # ── 8. example file suffixes ──
 test -f "$P1/src/utils/example.util.ts"          && ok "example.util.ts"          || fail "missing example.util.ts"
@@ -173,15 +241,40 @@ printf 'export const f = (): number => {\n  let x = 1;\n  return x;\n};\n' > "$P
 achk | grep -q "do not use let" && ok "grimuah check: catches let" || fail "grimuah check: missed let"
 printf 'export const g = (x: number): number => {\n  switch (x) {\n    case 1: return 1;\n    default: return 0;\n  }\n};\n' > "$P1/src/utils/switch.util.ts"
 achk | grep -q "do not use switch" && ok "grimuah check: catches switch" || fail "grimuah check: missed switch"
-printf 'export const s = "a %s b";\n' $'\u2014' > "$P1/src/utils/emdash.util.ts"
+# byte escapes, because $'\u2014' only encodes UTF-8 when the runner's locale does
+printf 'export const s = "a %s b";\n' $'\xe2\x80\x94' > "$P1/src/utils/emdash.util.ts"
 achk | grep -q "do not use em-dashes" && ok "grimuah check: catches em-dash" || fail "grimuah check: missed em-dash"
 rm -f "$P1/src/utils/let.util.ts" "$P1/src/utils/switch.util.ts" "$P1/src/utils/emdash.util.ts"
 achk | grep -q "grimuah check: clean" && ok "grimuah check: clean again after the three rules" || fail "grimuah check: not clean after cleanup"
+
+# the old enum-oriented rule ids remain valid but cannot disable the new ban
+cat > "$P1/src/utils/vocabulary.util.ts" <<'VOCABULARY'
+export const Mode = { Active: 'active', Pending: 'pending' } as const;
+export type Mode = (typeof Mode)[keyof typeof Mode];
+export type ResultKind = 'Ready' | 'Stopped';
+VOCABULARY
+achk > "$TMPDIR/const-vocabulary.log"
+grep -q 'use enum\|Declare a string enum' "$TMPDIR/const-vocabulary.log" && fail "enum policy: const objects or unions still recommend enums" || ok "enum policy: const objects and type-only unions accepted"
+jq '.rules = {"as-const": false, "literal-union-enum": false, "enum-placement": false}' "$P1/architecture.config.json" > "$P1/tmp.json"
+mv "$P1/tmp.json" "$P1/architecture.config.json"
+printf 'export enum Legacy { Active = "active" }\nexport const enum LegacyConst { Pending = "pending" }\n' > "$P1/src/utils/vocabulary.util.ts"
+achk > "$TMPDIR/enum-ban.log"
+grep -q 'has no rule for' "$TMPDIR/enum-ban.log" && fail "enum policy: deprecated ids rejected" || ok "enum policy: deprecated ids remain compatible"
+test "$(grep -c 'TypeScript enum declarations' "$TMPDIR/enum-ban.log")" -eq 2 && ok "enum policy: deprecated toggles do not disable either enum form" || fail "enum policy: executable enum escaped the new ban"
+jq '.exemptions += [{"rule": "literal-union-enum", "paths": ["src/utils/vocabulary.util.ts"], "reason": "legacy consumer config"}]' "$P1/architecture.config.json" > "$P1/tmp.json"
+mv "$P1/tmp.json" "$P1/architecture.config.json"
+achk > "$TMPDIR/enum-exemption.log"
+grep -q 'TypeScript enum declarations' "$TMPDIR/enum-exemption.log" && ok "enum policy: deprecated exemptions do not disable enum-declaration" || fail "enum policy: legacy exemption disabled the new rule"
+jq 'del(.rules) | .exemptions |= map(select(.reason != "legacy consumer config"))' "$P1/architecture.config.json" > "$P1/tmp.json"
+mv "$P1/tmp.json" "$P1/architecture.config.json"
+rm "$P1/src/utils/vocabulary.util.ts"
 
 # ── 17. add ──
 cd "$P1" && "$GRIMUAH" add validators 2>/dev/null || true
 test -d "$P1/src/validators" && ok "add: creates dir" || fail "add: no dir"
 test -f "$P1/src/validators/example.validator.ts" && ok "add: example.validator.ts" || fail "add: no example"
+test -f "$P1/src/validators/example.validator.spec.ts" && ok "add: spec beside the example" || fail "add: no spec"
+jq -e '[.surfaces[] | select(.name=="validators") | .innateMembers[]] | index(".regex-patterns.ts")' "$P1/architecture.config.json" >/dev/null && ok "add: regex-patterns innate" || fail "add: regex-patterns missing"
 jq -e '.surfaces[] | select(.name=="validators")' "$P1/architecture.config.json" >/dev/null && ok "add: surface in config" || fail "add: missing from config"
 test "$(jq -c '.surfaces[] | select(.name=="validators") | .allowedImports' "$P1/architecture.config.json")" = "[]" && ok "add: no imports the DAG already implies" || fail "add: wrote a redundant allowedImports entry"
 
@@ -319,6 +412,13 @@ cmp -s "$SCRIPT_DIR/skills/grimuah-setup/SKILL.md" "$TMPDIR/.agents/skills/grimu
 "$GRIMUAH" skills install grimuah-setup --path vendor/skills >/dev/null 2>&1 || true
 test -f "$TMPDIR/vendor/skills/grimuah-setup/SKILL.md" && ok "skills install --path: honoured" || fail "skills install --path: ignored"
 if "$GRIMUAH" skills install no-such-skill >/dev/null 2>&1; then fail "skills install: unknown name accepted"; else ok "skills install: unknown name fails"; fi
+
+# ── 28b. patterns keep a copy of the shipped outcome template ──
+# the example imports a real `lib/outcome.ts` instead of reaching into
+# src/templates, so the copy has to be the template byte for byte
+diff -q "$SCRIPT_DIR/src/templates/outcome.ts" "$SCRIPT_DIR/patterns/lib/outcome.ts" >/dev/null \
+  && ok "patterns: outcome copy matches the template" \
+  || fail "patterns: outcome copy drifted from src/templates/outcome.ts"
 
 # ── 29. frozen oracle ──
 oracle_log="$TMPDIR/oracle.log"

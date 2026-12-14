@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [Unreleased]
+
+### Changed
+
+* Reject executable TypeScript `enum` and `const enum` with `enum-declaration`. Allow `as const` objects and type-only literal unions.
+* Add `constant-object-placement` at `config_weight >= 4` or with an existing matching sibling config. Keep `as-const`, `literal-union-enum`, and `enum-placement` as deprecated no-ops.
+* Generate frozen failure vocabularies with paired value types. Add `erasableSyntaxOnly: true` to generated and repository template compiler configs.
+
 ## [0.1.5](https://github.com/CadeXLegend/grimuah/compare/v0.1.4...v0.1.5) (2026-11-27)
 
 

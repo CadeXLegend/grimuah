@@ -61,16 +61,9 @@ jobs:
             (sudo apt-get update -qq &&
              sudo apt-get install -y -qq --no-install-recommends jq)
 
-      - name: end to end
-        run: bash test-e2e.sh
-
-      - name: no em dashes in src
-        run: bash .husky/check-em-dash.sh
-
-      # `src/templates/` is the exception to the zig-only rule, because those
-      # files are the typescript every scaffolded project is handed: the
-      # compiler reads them here rather than only in a project generated from
-      # them
+      # the e2e suite typechecks every generated preset with the repository's
+      # own compiler, so the toolchain and its dependencies come before the
+      # suite and not only before the typecheck below
       - uses: pnpm/action-setup@v4
         with:
           version: "11"
@@ -83,5 +76,15 @@ jobs:
       - name: install
         run: pnpm install --frozen-lockfile
 
+      - name: end to end
+        run: bash test-e2e.sh
+
+      - name: no em dashes in src
+        run: bash .husky/check-em-dash.sh
+
+      # `src/templates/` is the exception to the zig-only rule, because those
+      # files are the typescript every scaffolded project is handed: the
+      # compiler reads them here rather than only in a project generated from
+      # them
       - name: typecheck
         run: pnpm typecheck

@@ -22,6 +22,7 @@ const tsconfig_template: []const u8 =
     \\    "forceConsistentCasingInFileNames": true,
     \\    "resolveJsonModule": true,
     \\    "isolatedModules": true,
+    \\    "erasableSyntaxOnly": true,
     \\    "allowImportingTsExtensions": true,
     \\    "exactOptionalPropertyTypes": true,
     \\    "noImplicitOverride": true,
@@ -31,7 +32,7 @@ const tsconfig_template: []const u8 =
     \\    "outDir": "./dist"
     \\  },
     \\  "include": ["src/**/*.ts", "lib/**/*.ts"],
-    \\  "exclude": ["node_modules", "dist"]
+    \\  "exclude": ["node_modules", "dist", "**/*.spec.ts"]
     \\}
     \\
 ;
@@ -141,7 +142,7 @@ fn askInteractive(presence: SurfacePresence) !InteractiveAnswers {
 /// ask a single yes/no question on stdin
 fn askYesNo(label: []const u8) !bool {
     const prompts = [_]struct { label: []const u8, description: []const u8 }{
-        .{ .label = "lib", .description = "root-level framework utilities (OperationOutcome, registry), importable by all" },
+        .{ .label = "lib", .description = "root-level framework utilities (Outcome, registry), importable by all" },
         .{ .label = "db", .description = "database layer with db/repositories/ and db/migrations/" },
         .{ .label = "pages", .description = "web UI surface, deepest dagOrder, imports from components/services" },
         .{ .label = "commands", .description = "CLI/bot interaction surface, deepest dagOrder, imports from all shallower" },
@@ -201,14 +202,14 @@ fn applyPatches(allocator: std.mem.Allocator, cfg: *config.Config, answers: Inte
 
     // add lib at depth 0 (root-level), dagOrder = next
     if (answers.lib and !presence.has_lib) {
-        new_surfaces[insert_idx] = createSurface(allocator, "lib", "lib", 0, next_dag_order, &.{".ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts" });
+        new_surfaces[insert_idx] = createSurface(allocator, "lib", "lib", 0, next_dag_order, &.{".ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts" });
         insert_idx += 1;
         next_dag_order += 1;
     }
 
     // add db under src/, depth 1
     if (answers.db and !presence.has_db) {
-        new_surfaces[insert_idx] = createSurface(allocator, "db", "src/db", 1, next_dag_order, &.{".repo.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts", "schema.ts" });
+        new_surfaces[insert_idx] = createSurface(allocator, "db", "src/db", 1, next_dag_order, &.{".repo.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts", "schema.ts" });
         insert_idx += 1;
         next_dag_order += 1;
     }
@@ -222,7 +223,7 @@ fn applyPatches(allocator: std.mem.Allocator, cfg: *config.Config, answers: Inte
 
     // add pages under src/, depth 1
     if (answers.pages and !presence.has_pages) {
-        new_surfaces[insert_idx] = createSurface(allocator, "pages", "src/pages", 1, next_dag_order, &.{".page.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts" });
+        new_surfaces[insert_idx] = createSurface(allocator, "pages", "src/pages", 1, next_dag_order, &.{".page.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts" });
         insert_idx += 1;
         next_dag_order += 1;
     }
@@ -236,7 +237,7 @@ fn applyPatches(allocator: std.mem.Allocator, cfg: *config.Config, answers: Inte
 
     // add tasks under src/, depth 1
     if (answers.tasks and !presence.has_tasks) {
-        new_surfaces[insert_idx] = createSurface(allocator, "tasks", "src/tasks", 1, next_dag_order, &.{".task.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts" });
+        new_surfaces[insert_idx] = createSurface(allocator, "tasks", "src/tasks", 1, next_dag_order, &.{".task.ts"}, &.{ ".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts" });
         insert_idx += 1;
         next_dag_order += 1;
     }
@@ -313,12 +314,15 @@ fn scaffoldProject(io: std.Io, allocator: std.mem.Allocator, name: []const u8, c
         try std.Io.Dir.cwd().createDirPath(io, dir_path);
 
         if (surface.suffixes.len > 0) {
-            const example_name = try std.fmt.allocPrint(allocator, "example{s}", .{surface.suffixes[0]});
+            const suffix = surface.suffixes[0];
+            const example_name = try std.fmt.allocPrint(allocator, "example{s}", .{suffix});
             defer allocator.free(example_name);
 
             var example_path_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
             const example_path = try std.fmt.bufPrint(&example_path_buf, "{s}/{s}", .{ dir_path, example_name });
             try templates.writeFile(io, example_path, "// TODO: implement\n");
+
+            try templates.writeExampleSpec(io, allocator, dir_path, suffix, surface.name);
         }
     }
 
@@ -362,9 +366,9 @@ fn scaffoldHusky(io: std.Io, name: []const u8) !void {
     const husky_dir = try std.fmt.bufPrint(&buf, "{s}/.husky", .{name});
     try std.Io.Dir.cwd().createDirPath(io, husky_dir);
 
-    // write pre-commit: typecheck and the em-dash guard need no linter, and
-    // `grimuah check` stays out of the hook because a fresh scaffold reports the
-    // singleton-surface warning on every one-file directory it just created
+    // write pre-commit: typecheck and the em-dash guard, both fast and
+    // dependency-free. `grimuah check` is a deliberate run rather than a hook
+    // step, so a commit still being shaped is not blocked by a rule finding
     const precommit_path = try std.fmt.bufPrint(&buf, "{s}/.husky/pre-commit", .{name});
     try templates.writeFile(io, precommit_path,
         \\pnpm typecheck
@@ -395,6 +399,7 @@ fn writePackageJson(io: std.Io, allocator: std.mem.Allocator, name: []const u8) 
         \\  "private": true,
         \\  "scripts": {{
         \\    "check": "grimuah check",
+        \\    "test": "node --test \"src/**/*.spec.ts\" \"lib/**/*.spec.ts\"",
         \\    "typecheck": "tsc --noEmit",
         \\    "release": "commit-and-tag-version",
         \\    "release:minor": "commit-and-tag-version --release-as minor",
