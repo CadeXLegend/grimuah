@@ -2,13 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
-## [Unreleased]
+## [0.2.0](https://github.com/CadeXLegend/grimuah/compare/v0.1.5...v0.2.0) (2026-12-14)
 
-### Changed
 
-* Reject executable TypeScript `enum` and `const enum` with `enum-declaration`. Allow `as const` objects and type-only literal unions.
-* Add `constant-object-placement` at `config_weight >= 4` or with an existing matching sibling config. Keep `as-const`, `literal-union-enum`, and `enum-placement` as deprecated no-ops.
-* Generate frozen failure vocabularies with paired value types. Add `erasableSyntaxOnly: true` to generated and repository template compiler configs.
+### Features
+
+* **rules:** document regex patterns and close the enum-policy fallout ([c6538f0](https://github.com/CadeXLegend/grimuah/commit/c6538f0036b0ef73e70d998aac789f8e86eacd40))
+* **ts:** prefer const objects over enums ([ed070b2](https://github.com/CadeXLegend/grimuah/commit/ed070b294a9fca3317140aab6d6ed4201848c779))
+
+
+### Bug Fixes
+
+* **ir:** walk the nodes no chain from the root reaches, instead of aborting ([744fac5](https://github.com/CadeXLegend/grimuah/commit/744fac55d62d96912ddc6d2e5184f3a697b2bb1b))
+* **oracle:** pin the corpus collation and the em-dash fixture to bytes ([c355000](https://github.com/CadeXLegend/grimuah/commit/c355000e5fd840496f4b50c20a78169a9aa80c58))
+* **parity:** make the oracle flag mean what it claims ([e388af4](https://github.com/CadeXLegend/grimuah/commit/e388af4e840a2335641b73231485ff2a7ae2ddcf))
+* **rules:** every report site takes its severity from the rule table ([ee35261](https://github.com/CadeXLegend/grimuah/commit/ee3526133efb458529deb3dc3070c5a3b96a81df))
+* **rules:** report an optional property and parameter as warnings ([9d33165](https://github.com/CadeXLegend/grimuah/commit/9d331653ba2e0c0b804962916c0b800e765feecb))
+* **ts:** close the gaps a class signature, a default type parameter and a jsx body leave ([0c47e6b](https://github.com/CadeXLegend/grimuah/commit/0c47e6b93a3f32c2eae07822796ae9bc829b1876))
+* **ts:** close the gaps a private name, a decorator and a static block leave ([8408ceb](https://github.com/CadeXLegend/grimuah/commit/8408ceb24a70f86071610453e33c709ac6a17e77))
 
 ## [0.1.5](https://github.com/CadeXLegend/grimuah/compare/v0.1.4...v0.1.5) (2026-11-27)
 
