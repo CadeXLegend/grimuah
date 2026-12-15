@@ -23,6 +23,15 @@ fn addEmbeddedSkills(b: *std.Build, module: *std.Build.Module) void {
     }
 }
 
+/// make the package manifest reachable as `@embedFile("package-json")`
+///
+/// `src/version.zig` reads the release number out of the manifest the build was
+/// run in, so no number the build script carries can drift from the one the
+/// release was tagged with
+fn addPackageManifest(b: *std.Build, module: *std.Build.Module) void {
+    module.addAnonymousImport("package-json", .{ .root_source_file = b.path("package.json") });
+}
+
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
@@ -63,6 +72,7 @@ pub fn build(b: *std.Build) void {
     });
 
     addEmbeddedSkills(b, exe.root_module);
+    addPackageManifest(b, exe.root_module);
 
     b.installArtifact(exe);
 
@@ -88,6 +98,7 @@ pub fn build(b: *std.Build) void {
     run_tests.has_side_effects = true;
 
     addEmbeddedSkills(b, tests.root_module);
+    addPackageManifest(b, tests.root_module);
     tests.root_module.addOptions("build_options", options);
 
     const test_step = b.step("test", "run unit tests");

@@ -304,6 +304,7 @@ cd "$P1" && "$GRIMUAH" upgrade 2>&1 | grep -q "already up to date" && ok "upgrad
 cd "$P1" && "$GRIMUAH" add custom 2>/dev/null || true
 jq -e '.surfaces[] | select(.name=="custom")' "$P1/architecture.config.json" >/dev/null && ok "upgrade: custom surface added via add" || fail "upgrade: custom surface not added"
 cd "$P1" && "$GRIMUAH" upgrade 2>&1 | grep -q "already up to date" && ok "upgrade: preserves user surface" || fail "upgrade: user surface issue"
+cd "$P1" && "$GRIMUAH" sync 2>&1 | grep -q "already up to date" && ok "sync: the alias answers the same" || fail "sync: the alias did not answer"
 jq -e '.surfaces[] | select(.name=="custom")' "$P1/architecture.config.json" >/dev/null && ok "  custom surface still in config" || fail "  custom surface removed"
 
 # ── 24. disable layers ──
@@ -419,6 +420,58 @@ if "$GRIMUAH" skills install no-such-skill >/dev/null 2>&1; then fail "skills in
 diff -q "$ROOT/src/templates/outcome.ts" "$ROOT/examples/patterns/lib/outcome.ts" >/dev/null \
   && ok "patterns: outcome copy matches the template" \
   || fail "patterns: outcome copy drifted from src/templates/outcome.ts"
+
+# ── 28c. version and self-update ──
+# the suite runs the debug build, which has no published counterpart, so the
+# update itself stops before any network and only its opening line is checked
+manifest_version=$(jq -r .version "$ROOT/package.json")
+if [ "$("$GRIMUAH" --version 2>&1)" = "grimuah $manifest_version" ]; then
+  ok "version: matches package.json"
+else
+  fail "version: reported $("$GRIMUAH" --version 2>&1), package.json says $manifest_version"
+fi
+"$GRIMUAH" 2>&1 | grep -q "grimuah self-update" && ok "usage: lists self-update" || fail "usage: self-update missing"
+# the update is run with no curl on PATH, so it stops before any network whatever
+# build this is: a debug build has no published counterpart, a release build has
+# no downloader. the suite stays offline either way
+if PATH=/nonexistent "$GRIMUAH" self-update >"$TMPDIR/self-update.log" 2>&1; then
+  fail "self-update: reported success with nothing to update from"
+else
+  grep -q "^self-update: " "$TMPDIR/self-update.log" &&
+    ok "self-update: fails with a reason when it cannot update" ||
+    fail "self-update: failed without a reason"
+fi
+
+# ── 28d. adopt an existing project ──
+# adopt registers the folders a tree already has, so the fixture is a bare tree
+# with two known surface directories and one no preset names
+AD="$TMPDIR/adopt"
+mkdir -p "$AD/src/utils" "$AD/src/services" "$AD/src/http"
+printf 'export function respond(): string {\n  return "ok";\n}\n' > "$AD/src/http/respond.http.ts"
+(cd "$AD" && "$GRIMUAH" adopt) >"$TMPDIR/adopt.log" 2>&1 || true
+test -f "$AD/architecture.config.json" && ok "adopt: writes the config" || fail "adopt: no config"
+test -f "$AD/architecture.schema.json" && ok "adopt: writes the schema" || fail "adopt: no schema"
+test "$(jq '.surfaces | length' "$AD/architecture.config.json")" -eq 2 &&
+  ok "adopt: registers the two known surfaces" || fail "adopt: wrong surface count"
+jq -e '[.surfaces[].dagOrder] | sort == [range(length)]' "$AD/architecture.config.json" >/dev/null &&
+  ok "adopt: dagOrder is gapless" || fail "adopt: dagOrder has a gap"
+jq -e '.layers.cosmetic and .layers.structural and (.layers.resilience | not) and (.layers.behavioural | not)' \
+  "$AD/architecture.config.json" >/dev/null &&
+  ok "adopt: starts with the two structural layers" || fail "adopt: wrong layer defaults"
+grep -q "src/http" "$TMPDIR/adopt.log" && ok "adopt: names the unregistered directory" || fail "adopt: no unregistered line"
+test -f "$AD/src/http/respond.http.ts" && ok "adopt: leaves the tree alone" || fail "adopt: touched a source file"
+if (cd "$AD" && "$GRIMUAH" adopt) >/dev/null 2>&1; then
+  fail "adopt: overwrote a config without --force"
+else
+  ok "adopt: keeps an existing config"
+fi
+(cd "$AD" && "$GRIMUAH" adopt --force) >/dev/null 2>&1 && ok "adopt: --force rewrites it" || fail "adopt: --force failed"
+(cd "$AD" && "$GRIMUAH" adopt --preset nope) >/dev/null 2>&1 && fail "adopt: an unknown preset was accepted" || ok "adopt: an unknown preset fails"
+adopt_log=$(cd "$AD" && "$GRIMUAH" check 2>&1 || true)
+case "$adopt_log" in
+  *"grimuah check:"*) ok "adopt: the adopted project checks" ;;
+  *) fail "adopt: check did not run on the adopted project" ;;
+esac
 
 # ── 29. frozen oracle ──
 oracle_log="$TMPDIR/oracle.log"

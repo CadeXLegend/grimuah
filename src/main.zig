@@ -4,9 +4,12 @@ const checkCmd = @import("commands/check.zig");
 const addCmd = @import("commands/add.zig");
 const removeCmd = @import("commands/remove.zig");
 const upgradeCmd = @import("commands/upgrade.zig");
+const adoptCmd = @import("commands/adopt.zig");
+const selfUpdateCmd = @import("commands/self_update.zig");
 const rulesCmd = @import("commands/rules.zig");
 const skillsCmd = @import("commands/skills.zig");
 const skills = @import("skills.zig");
+const version = @import("version.zig");
 
 /// no per-thread alternate signal stack
 ///
@@ -45,6 +48,9 @@ test {
     _ = @import("commands/skills.zig");
     _ = @import("skills.zig");
     _ = @import("commands/upgrade.zig");
+    _ = @import("commands/adopt.zig");
+    _ = @import("version.zig");
+    _ = @import("commands/self_update.zig");
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -60,11 +66,18 @@ pub fn main(init: std.process.Init) !void {
 
     const command = args[1];
 
+    if (std.mem.eql(u8, command, "--version") or std.mem.eql(u8, command, "-V")) {
+        std.debug.print("grimuah {s}\n", .{version.current});
+        return;
+    }
+
     if (std.mem.eql(u8, command, "init") or std.mem.eql(u8, command, "summon")) {
         const project_name = if (args.len > 2 and !std.mem.startsWith(u8, args[2], "--")) args[2] else null;
         const preset_name = parseFlag(args, "--preset") orelse parseFlag(args, "-p");
 
         try initCmd.run(allocator, io, project_name, preset_name);
+    } else if (std.mem.eql(u8, command, "adopt")) {
+        try adoptCmd.run(allocator, io, parseFlag(args, "--preset") orelse parseFlag(args, "-p"), hasFlag(args, "--force"));
     } else if (std.mem.eql(u8, command, "check")) {
         try checkCmd.run(allocator, io);
     } else if (std.mem.eql(u8, command, "add")) {
@@ -79,8 +92,13 @@ pub fn main(init: std.process.Init) !void {
             return;
         };
         try removeCmd.run(allocator, io, surface_name);
-    } else if (std.mem.eql(u8, command, "upgrade")) {
+    } else if (std.mem.eql(u8, command, "upgrade") or std.mem.eql(u8, command, "sync")) {
         try upgradeCmd.run(allocator, io);
+    } else if (std.mem.eql(u8, command, "self-update")) {
+        try selfUpdateCmd.run(allocator, io, .{
+            .check_only = hasFlag(args, "--check"),
+            .force = hasFlag(args, "--force"),
+        });
     } else if (std.mem.eql(u8, command, "rules")) {
         rulesCmd.run();
     } else if (std.mem.eql(u8, command, "skills")) {
@@ -174,15 +192,20 @@ fn printUsage() void {
         \\
         \\usage:
         \\  grimuah init [name] [--preset <name>]   (summon is an alias)
+        \\  grimuah adopt [--preset <name>] [--force]
         \\  grimuah check
         \\  grimuah add <surface> [--path <dir>]
         \\  grimuah remove <surface>
-        \\  grimuah upgrade
+        \\  grimuah sync (upgrade is an alias)
+        \\  grimuah self-update [--check] [--force]
         \\  grimuah rules
         \\  grimuah skills list|install [name...] [--path <dir>] [--force]
         \\
         \\check runs grimuah's architecture rules and its built-in hygiene rules
         \\in-process, with no subprocess and no other linter involved
+        \\
+        \\self-update replaces this binary with the latest release, keeping the
+        \\build it already carries, so a release-safe binary stays release-safe
         \\
         \\rules lists every rule name architecture.config.json can turn off
         \\

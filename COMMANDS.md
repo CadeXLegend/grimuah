@@ -1,16 +1,18 @@
 # commands
 
-seven commands, one binary, nothing to install beside it
+nine commands, one binary, nothing to install beside it
 
-run `grimuah` with no arguments to print the usage
+run `grimuah` with no arguments to print the usage, and `grimuah --version` to print the version this binary was built from
 
 | command | what it does |
 | --- | --- |
 | `init` (`summon`) | scaffold a new project |
+| `adopt` | register an existing project's folders as surfaces |
 | `check` | run the pre-passes and the rule engine over an existing project |
 | `add` | create a surface and wire it into the config |
 | `remove` | delete a surface and unwire it |
-| `upgrade` | sync a project to the closest preset |
+| `sync` (`upgrade`) | sync a project to the closest preset |
+| `self-update` | replace the binary with the latest release |
 | `rules` | print every rule ID a config can switch |
 | `skills` | list or install the agent skills carried in the binary |
 
@@ -39,6 +41,24 @@ grimuah summon my-project --preset webapp
 cd my-project
 pnpm install
 ```
+
+## adopt
+
+```
+grimuah adopt [--preset <name>] [--force]
+```
+
+registers the folders a project already has. it reads every directory any preset names, picks the preset whose surfaces are present, and writes `architecture.config.json` and `architecture.schema.json`
+
+the surfaces come out numbered from zero in the preset's order, so a directory that is missing leaves no gap in the `dagOrder`
+
+the layers start as `cosmetic` and `structural` on, `resilience` and `behavioural` off, because the first two describe the shape the tree already has and the last two rewrite code
+
+directories under the source roots that no surface covers are printed as the `grimuah add` command to run for each, because a directory that is in no surface is covered by no import or naming rule
+
+the source tree, `package.json`, `tsconfig.json` and the git hooks are left alone, and an existing `architecture.config.json` is kept unless `--force` is passed
+
+`--preset <name>` picks the graph instead of detecting it, and a preset with none of its directories present stops with the list of the ones it expects
 
 ## check
 
@@ -96,17 +116,37 @@ strips the surface out of `architecture.config.json`, including every `allowedIm
 
 compacts the remaining `dagOrder` values
 
-## upgrade
+## sync
 
 ```
-grimuah upgrade
+grimuah sync
 ```
+
+`upgrade` is an alias, and either spelling does the same
 
 detects the closest matching preset and adds any of its surfaces the project does not have yet
 
 user modifications survive, including layer toggles, rule toggles, exemptions and custom surfaces
 
 a project already at the closest preset is reported as up to date
+
+## self-update
+
+```
+grimuah self-update [--check] [--force]
+```
+
+reads the latest release from github, downloads the asset that matches the build this binary was made as, checks it against the release's `checksums.txt`, and renames it over the binary that is running
+
+the build is kept: a `release-safe` binary updates to `release-safe` and a `release-small` one to `release-small`, so the safety checks a project was graded against do not change under it
+
+`--check` reports whether a newer release exists and writes nothing
+
+`--force` installs the latest release even when this build is not older than it
+
+the downloads go through `curl`, which [install.sh](install.sh) needs as well, and the exit code is non-zero when nothing was installed
+
+a binary built here rather than from a release has no published counterpart, so it says so and stops
 
 ## rules
 

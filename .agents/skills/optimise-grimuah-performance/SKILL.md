@@ -78,8 +78,8 @@ Do not use this skill for a correctness-only change that carries no measurement 
 rewritten by `scripts/doc-counts.sh`, so a number below one of these means tests
 were lost rather than that the note is stale
 
-- `zig build test`: 318 tests
-- `bash scripts/test-e2e.sh`: 136 checks
+- `zig build test`: 336 tests
+- `bash scripts/test-e2e.sh`: 151 checks
 - `src/rules.zig`: 59 rule entries
 - `tests/lint-corpus`: 170 files, 167 lintable
 - `tests/hygiene-corpus`: 9 files

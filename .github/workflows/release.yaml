@@ -138,7 +138,9 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-      - run: sha256sum artifacts/* > checksums.txt
+      # the digests name the assets and not the directory they were gathered in,
+      # because both `install.sh` and `grimuah self-update` read this file
+      - run: (cd artifacts && sha256sum * > ../checksums.txt)
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.decide.outputs.tag }}

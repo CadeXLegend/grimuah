@@ -21,6 +21,10 @@ pub const Preset = enum {
     }
 };
 
+/// every preset, in the order they are offered and the order the tie in `adopt`
+/// goes to
+pub const all = [_]Preset{ .default, .webapp, .cli, .backend, .bot };
+
 /// embedded preset JSON, compiled into the binary at build time
 const embedded_default: []const u8 = @embedFile("preset_data/default.json");
 const embedded_webapp: []const u8 = @embedFile("preset_data/webapp.json");

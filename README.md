@@ -6,131 +6,158 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/CadeXLegend/grimuah/build.yaml)](https://github.com/CadeXLegend/grimuah/actions/workflows/build.yaml)
 [![Release](https://img.shields.io/github/v/release/CadeXLegend/grimuah?color=blue)](https://github.com/CadeXLegend/grimuah/releases)
 
-the grimoire for codebase architecture 🤌
+The grimoire for codebase architecture 🤌
 
-turns a folder layout into a rule the build enforces
+## ⚡ At a glance
 
-one self-contained zig binary, zero runtime dependencies
+<table>
+  <tr>
+    <td valign="top">
+      <ul>
+        <li><strong>Fast:</strong> a 330-file app checks in about 200 ms.</li>
+        <li><strong>Tiny:</strong> under a megabyte.</li>
+        <li><strong>Easy:</strong> self-updating, one command to setup a scaffold, can hook into any pipeline.</li>
+        <li><strong>Customisable:</strong> every surface, layer, and rule toggle lives in <code>architecture.config.json</code>.</li>
+        <li><strong>Opinionated:</strong> immutability-first principles, errors as values with <a href="src/templates/outcome.ts">Outcome</a>, data-function separation, config-driven values, and more.</li>
+        <li><strong>Agent-friendly:</strong> five skills are in the binary; add them with <code>grimuah skills install</code>.</li>
+      </ul>
+    </td>
+    <td valign="top" width="480">
+      <img src="media/demo.gif" alt="grimuah check fails a service that imports a UI component" width="480">
+    </td>
+  </tr>
+</table>
 
-under a megabyte stripped, no subprocess, no other linter, no plugin directory to keep in step
+## 📦 Install
 
----
+Updating grimuah is as simple as `grimuah self-update`.
 
-most projects treat folders as glorified buckets with hidden social contracts
-
-nothing stops a component from reaching into the database layer, or a service from handling presentation logic, and the rule that says it may not lives in a wiki page nobody reads
-
-grimuah puts that rule in a file
-
-`architecture.config.json` declares each folder as a surface: the suffix its files carry, the shared members it may also hold, its position in the import graph, and the one list of imports the graph does not already allow
-
-then `grimuah check` enforces it, on the import graph and on every file under it
-
-a violation reads like this
-
+```sh
+curl -fsSL https://raw.githubusercontent.com/CadeXLegend/grimuah/main/install.sh | sh
 ```
-./src/utils/parse.util.ts:0: [structural] surface 'utils' (dagOrder 0) importing from 'services' (dagOrder 1) -- 'services' is not in 'utils's allowedImports
-grimuah check: 1 violation(s) found
+
+| flag              | what it does                                                 |
+| ----------------- | ------------------------------------------------------------ |
+| `--small`         | Install the `release-small` build instead of `release-safe`. |
+| `--dir <path>`    | Install into `<path>` instead of `~/.local/bin`.             |
+| `--version <tag>` | Install `<tag>` instead of the latest release.               |
+
+| build           | Tradeoff         | size on linux x86_64 |
+| --------------- | ---------------- | -------------------- |
+| `release-safe`  | size             | ~978 kb              |
+| `release-small` | no safety checks | ~566 kb              |
+
+## 🪄 Spinning up a project
+
+```sh
+grimuah summon myproject --preset webapp # or grimuah init myproject
+cd myproject
+pnpm install
 ```
 
-the fix is an `allowedImports` entry, or moving the code
+Summoning a project:
 
-one surface of a config
+- Scaffolds the folder structure
+- Creates the:
+  -  `architecture.config.json`
+  - `architecture.schema.json`
+  - `tsconfig.json`
+  - `package.json`
+  - `.gitignore`
+- Sets up husky pre-commit hooks
+
+Five presets ship in the binary, and up to six yes or no questions add optional
+surfaces on top.
+
+[PRESETS.md](PRESETS.md) has five graphs. Every preset
+summoned is viewable in [examples/presets/](examples/presets/).
+
+## 🧩 Adding grimuah to an existing project
+
+1. Run the `adopt` command, it will choose a preset based on your folders
+  
+   ```sh
+   grimuah adopt # you can use the flag --preset <name> to choose a specific preset instead
+   ```
+
+2. Run `grimuah check` for the first time to see if there's any errors or warnings.
+3. Once it's clear, enable `resilience` in the `architecture.config.json`.
+4. Repeat step 2.
+5. Enable `behavioural` in the `architecture.config.json`.
+6. Repeat step 2.
+7. Optional: Add `grimuah check` to your pre-commit hook when the tree is clean or add in the husky pre-commit hook that comes with grimuah.
+
+## 📐 Why a config file
+
+Most projects treat folders as glorified buckets with hidden social contracts.
+
+Nothing stops a component from reaching into the database layer, or a service from handling
+presentation logic, grimuah changes that.
+
+`architecture.config.json` declares each folder as a
+surface:
+
+- the suffix its files carry
+- the shared members it may hold
+- its position in the import graph
+- the list of imports the surface allows
 
 ```json
 {
-  "name": "utils",
-  "path": "src/utils",
+  "name": "services",
+  "path": "src/services",
   "depth": 1,
-  "dagOrder": 0,
-  "suffixes": [".util.ts"],
-  "innateMembers": [".types.ts", ".config.ts", ".spec.ts", ".regex-patterns.ts"],
+  "dagOrder": 2,
+  "suffixes": [".service.ts"],
+  "innateMembers": [
+    ".types.ts",
+    ".config.ts",
+    ".spec.ts",
+    ".regex-patterns.ts"
+  ],
   "allowedImports": []
 }
 ```
 
-the whole files are in [examples/architecture-configs/](examples/architecture-configs/)
+The command `grimuah check` enforces the graph rules laid out in the `architecture.config.json` and the rules for each layer:
 
-the rule engine adds these: no `null` or `undefined` literal, no `switch` statement, no `let`, no `any`, no chained cast, no duplicated function body, plus limits on file size, nesting and optional members
+- cosmetic
+- structural
+- resilience
+- behavioural
+- hygiene
 
-[CONCEPTS.md](CONCEPTS.md) is the mental model, and [RULES.md](RULES.md) lists every rule with its severity
+See [examples](examples/) for complete configs, the five presets as summoned, and a dedicated surface example.
 
----
+## 🛠️ Commands
 
-## table of contents
+> [!TIP]
+>  You can view every command in more detail, including their flags in [COMMANDS.md](COMMANDS.md)
 
-- [install](#install)
-- [summon a project](#summon-a-project)
-- [enforce the architecture](#enforce-the-architecture)
-- [documentation map](#documentation-map)
+| command            | what it does                                                                                   |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| `check`            | runs static analysis on the codebase using the configured rules and structural graph           |
+| `rules`            | lists every rule that can be toggled                                                           |
+| `add <surface>`    | adds a new folder for the project and registers it in the architecture config and rules engine |
+| `remove <surface>` | deletes a surface and unwires it from the config                                               |
+| `sync`             | syncs the project's architecture config to the closest preset from the current release         |
+| `summon <name>`    | scaffolds a new project from a preset                                                          |
+| `adopt`            | registers an existing project's folders as surfaces                                            |
+| `skills`           | lists or installs the agent skills carried in the binary                                       |
+| `self-update`      | replaces the binary with the latest release                                                    |
 
----
+> `upgrade` is an alias of `sync`, and `init` of `summon`
 
-## install
+## 📚 Further reading
 
-grab the prebuilt binary from [releases](https://github.com/CadeXLegend/grimuah/releases), or build from source with zig 0.17
+| document                       | what it covers                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| [COMMANDS.md](COMMANDS.md)     | every command and its flags                                                                            |
+| [PRESETS.md](PRESETS.md)       | the five preset graphs                                                                                 |
+| [CONCEPTS.md](CONCEPTS.md)     | identity, surfaces, innate members, the dag, the config file, and the two enforcement tiers            |
+| [RULES.md](RULES.md)           | every rule, grouped by layer, with its severity                                                        |
+| [PHILOSOPHY.md](PHILOSOPHY.md) | the reasoning behind the approach this project takes to its rules, structures, concepts, and execution |
 
-```
-git clone https://github.com/CadeXLegend/grimuah.git
-cd grimuah
-zig build -p ~/.local
-```
+## 📄 License
 
-the binary lands in `~/.local/bin/grimuah`, so make sure that directory is on your `PATH`
-
-two release builds ship per platform
-
-| build | the trade | size on linux x86_64 |
-| --- | --- | --- |
-| `release-safe` | every safety check kept, so a bounds or overflow violation traps instead of reading undefined memory | ~924 kb |
-| `release-small` | the safety checks come out, so it is about 43% smaller and about 9% slower | ~527 kb |
-
-both are stripped, against the ~6.7 mb an unstripped binary carries
-
-a local `zig build` is a debug build, so it keeps its symbols and full panic stack traces, and `-Dstrip=false` keeps both in a release build
-
-## summon a project
-
-```
-grimuah summon my-project --preset webapp
-cd my-project
-pnpm install
-```
-
-`init` and `summon` are the same command
-
-it writes the folder structure, `architecture.config.json`, `architecture.schema.json`, `tsconfig.json`, `package.json`, `.gitignore`, and the husky pre-commit hooks
-
-five presets ship in the binary, and up to six yes or no questions add the optional surfaces on top
-
-[PRESETS.md](PRESETS.md) has the five graphs and the questions each one asks
-
-## enforce the architecture
-
-```
-grimuah check        # the pre-passes plus the rule engine, in one process
-grimuah rules        # every rule name a config can turn off
-grimuah add guard    # new surface, rules regenerate
-grimuah upgrade      # sync to the closest preset
-```
-
-a scaffolded project runs the same check through `pnpm check`
-
-`grimuah check` needs no subprocess and no other linter
-
-[COMMANDS.md](COMMANDS.md) documents every command, its flags and what it writes
-
-## documentation map
-
-| document | what it covers |
-| --- | --- |
-| [COMMANDS.md](COMMANDS.md) | every command, its flags, and what it writes |
-| [PRESETS.md](PRESETS.md) | the five preset graphs and the interactive refinement |
-| [CONCEPTS.md](CONCEPTS.md) | identity, surfaces, innate members, the dag, the config file, and the two enforcement tiers |
-| [RULES.md](RULES.md) | every rule, grouped by layer, with its severity, plus how to turn a single rule off |
-| [PHILOSOPHY.md](PHILOSOPHY.md) | why the rules exist |
-| [examples/](examples/) | complete configs and a worked surface |
-
-## license
-
-MIT, see [LICENSE](LICENSE)
+MIT, see [LICENSE](LICENSE).

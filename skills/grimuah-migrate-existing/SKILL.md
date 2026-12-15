@@ -13,15 +13,15 @@ Do not use it for a greenfield project, where scaffolding is faster (that is the
 ## Procedure
 1. Inventory the trees before touching anything. List the top-level source directories and what each one does, and note which ones already have a single role (routers, repositories, UI) and which are drawers holding everything. The drawers are the ones that need split work rather than a surface entry.
 
-2. Generate a reference config in a scratch directory, so the templates come from the binary rather than from memory: `grimuah summon scratch --preset backend` in `/tmp`. Keep the scratch project's `architecture.config.json`, `architecture.schema.json`, `.husky/pre-commit` and `.husky/check-em-dash.sh`, and take its `tsconfig.json` only as a reference. Do not overwrite your own `tsconfig.json` or `package.json`.
+2. Run `grimuah adopt` at the repository root. It reads every directory any preset names, picks the preset whose surfaces are present, registers the ones that exist and writes `architecture.config.json` and `architecture.schema.json` with `dagOrder` numbered from zero, so a directory that is missing leaves no gap. It leaves the source tree, `package.json`, `tsconfig.json` and the git hooks alone, and it refuses to overwrite a config already in place unless `--force` is passed. Pass `--preset <name>` when the detection picked the wrong graph.
 
-3. Put the config, the schema, and the hooks into the repository root and commit them, so the migration has a baseline. `grimuah check` reads `architecture.config.json` from the current directory, so it must run at the repo root. Add `"check": "grimuah check"` to the existing `package.json` scripts, keeping whatever name the project already uses for other gates.
+3. Read what it printed. Directories under the source roots that no surface covers come back as a list, each one a `grimuah add <name> --path <dir>` to run. `grimuah add` appends the surface at the deepest `dagOrder` and writes an `example<suffix>.ts` and its spec into the directory, so delete both in an existing tree, and move the surface up the `dagOrder` list when the folder belongs lower.
 
-4. Declare what gets linted first, because this is the lever that makes the migration incremental. `sourceRoots` lists the trees grimuah looks at, and `rootLib` adds one shared root. Only paths under those roots are linted at all, so a repo with a legacy `scripts/` or a generated `vendor/` tree can simply not declare it. Start with the one subtree you intend to converge this week, and extend `sourceRoots` as each tree goes clean. A config with no `sourceRoots` derives one lint root per surface instead.
+4. Commit the config and the schema, so the migration has a baseline. `grimuah check` reads `architecture.config.json` from the current directory, so it must run at the repo root. Add `"check": "grimuah check"` to the existing `package.json` scripts, keeping whatever name the project already uses for other gates.
 
-5. Register the existing directories as surfaces with `grimuah add <surface> --path <dir>`, once per directory you keep. This registers the path in the config, appends the surface at the deepest `dagOrder`, and writes an `example<suffix>.ts` into the directory. Delete that example file immediately in an existing directory, it is generator noise there.
+5. Narrow `sourceRoots` when the tree is bigger than the part you are converging: it lists the trees grimuah looks at, and `rootLib` adds one shared root. Only paths under those roots are linted at all, so a repo with a legacy `scripts/` or a generated `vendor/` tree can simply not declare it. `adopt` fills it with the preset roots that exist; start with the one subtree you intend to converge this week, and extend it as each tree goes clean. A config with no `sourceRoots` derives one lint root per surface instead.
 
-6. Start with the layers that describe the shape of the code, not the code itself:
+6. The config `adopt` wrote starts at stage 1 of the table below, with the layers that describe the shape of the code rather than the code itself:
 
 | Stage | Layers | What it asks of you |
 | ----- | ------ | ------------------- |

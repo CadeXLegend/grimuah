@@ -1,0 +1,471 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/CadeXLegend/grimuah/schemas/architecture-config.json",
+  "title": "ArchitectureConfig",
+  "description": "declarative architecture configuration for grimuah, defines surfaces, edge rules, depth ordering, dag ordering, and rule layer toggles",
+  "type": "object",
+  "required": [
+    "surfaces",
+    "layers"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "sourceRoots": {
+      "type": "array",
+      "description": "repo-relative directories the lint walk starts from. a file outside every root is not linted",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "surfaces": {
+      "type": "array",
+      "description": "ordered list of surfaces, each with physical depth and DAG order for the import graph topology",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "path",
+          "depth",
+          "dagOrder",
+          "suffixes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "logical name of the surface, used in edge rules and error messages"
+          },
+          "path": {
+            "type": "string",
+            "description": "filesystem path relative to project root (e.g. 'src/services')"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "filesystem nesting depth: 0 for root-level directories (e.g. lib/), 1 for items under src/, etc."
+          },
+          "dagOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "ordering in the DAG: lower values are shallower in the import graph. surfaces with higher dagOrder can import from surfaces with lower dagOrder. surfaces at the same dagOrder may not freely import from each other without explicit allowedImports."
+          },
+          "suffixes": {
+            "type": "array",
+            "description": "legal file suffixes for this surface, files not matching any suffix are flagged as Cosmetic violations",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "innateMembers": {
+            "type": "array",
+            "description": "suffixes that can exist in any surface but inherit that surface's depth (e.g. '.types.ts', '.config.ts', '.spec.ts', '.regex-patterns.ts')",
+            "default": [],
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowedImports": {
+            "type": "array",
+            "description": "names of surfaces this surface may import from, any import from a surface not in this list is a Structural violation",
+            "default": [],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "layers": {
+      "type": "object",
+      "description": "independently toggleable rule layers, each controls a category of lint enforcement",
+      "required": [
+        "cosmetic",
+        "structural",
+        "resilience",
+        "behavioural"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cosmetic": {
+          "type": "boolean",
+          "description": "surface-level readability: folder-as-suffix naming, no em-dashes, no centralized config/types/models directories"
+        },
+        "structural": {
+          "type": "boolean",
+          "description": "graph integrity: import firewall, dag ordering, singleton folder warnings, innate member scoping"
+        },
+        "resilience": {
+          "type": "boolean",
+          "description": "change-proofing: constant objects instead of TypeScript enums, const over let, readonly, dispatch tables, declarative patterns, explicit types, self-documenting names, no proxy re-exports"
+        },
+        "behavioural": {
+          "type": "boolean",
+          "description": "runtime safety: no throw (Outcome pattern), input validation at boundaries, no bare catch"
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "description": "per-rule toggles, a rule runs unless the config names it false. every rule of the table the enabled layers carry is on by default, and the surface and edge model itself is not a rule: it cannot be turned off here",
+      "default": {},
+      "additionalProperties": false,
+      "properties": {
+        "em-dash": {
+          "type": "boolean",
+          "default": true,
+          "description": "cosmetic layer: do not use em-dashes; use commas, colons, or sentence breaks instead"
+        },
+        "null-literal": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: do not use null; use undefined, or take an Outcome. a third-party boundary needs an `exemptions` entry"
+        },
+        "undefined-literal": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This `undefined` names an absence the type does not model. Return an Outcome, lift the value with `fromUndefined` from lib/outcome.ts, or declare an `exemptions` entry for this file"
+        },
+        "let-declaration": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: do not use let; use const. only let at module-level mutable caches"
+        },
+        "switch-statement": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: do not use switch; use a dispatch table (Record/Map) instead"
+        },
+        "imperative-for-loop": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: do not use imperative for loops; use map, filter, reduce, or for..of instead"
+        },
+        "loose-equality": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: use === instead of == to avoid type coercion bugs"
+        },
+        "as-any": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: 'as any' bypasses type safety entirely; use a proper type instead"
+        },
+        "any-type": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This `any` type bypasses type safety. Write the type you mean instead."
+        },
+        "chained-cast": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: chained 'as' casts bypass type safety; use a single cast only"
+        },
+        "proxy-reexport": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: do not proxy re-export; every export must originate from the file that defines it"
+        },
+        "as-const": {
+          "type": "boolean",
+          "default": true,
+          "deprecated": true,
+          "description": "Deprecated no-op compatibility ID for existing toggles and exemptions. Const objects and as const are allowed. This ID does not control enum-declaration."
+        },
+        "enum-declaration": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: Reject non-ambient TypeScript enum and const enum declarations, including exported and nested declarations. Declaration files and ambient declarations are excluded. Type-only literal unions and constant objects are allowed."
+        },
+        "throw-statement": {
+          "type": "boolean",
+          "default": true,
+          "description": "behavioural layer: do not use throw; all errors must flow through `Outcome`. see lib/outcome.ts"
+        },
+        "bare-catch": {
+          "type": "boolean",
+          "default": true,
+          "description": "behavioural layer: do not use bare catch with silent failure; log the error or return an Outcome"
+        },
+        "silent-catch": {
+          "type": "boolean",
+          "default": true,
+          "description": "behavioural layer: catch block must handle or log the error, not silently discard it"
+        },
+        "max-nesting-depth": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This block is nested N levels deep. Return early or extract a helper."
+        },
+        "max-parameters": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This function takes N parameters. Group them into a named readonly type, or split the function."
+        },
+        "lowercase-copy": {
+          "type": "boolean",
+          "default": true,
+          "description": "cosmetic layer: This copy starts lowercase. Capitalise the first letter of the sentence."
+        },
+        "undocumented-regex-pattern": {
+          "type": "boolean",
+          "default": true,
+          "description": "cosmetic layer: This regex carries no JSDoc block. Add a `/** */` comment above it naming what it matches and its capture groups."
+        },
+        "boolean-flag-argument": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This call passes a bare boolean literal. Name the behaviour instead, or pass a named enum value."
+        },
+        "max-function-lines": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This function body is N lines long. Extract each distinct job into a named function."
+        },
+        "nested-ternary": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This conditional expression contains another conditional expression. Extract the inner decision into a named helper or a lookup."
+        },
+        "max-file-lines": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This file is N lines long. Split it along the responsibilities its sections already show."
+        },
+        "await-in-loop": {
+          "type": "boolean",
+          "default": true,
+          "description": "behavioural layer: This loop awaits inside its body, so every iteration runs in sequence. Map the items to promises and await Promise.all once."
+        },
+        "max-cyclomatic-complexity": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This function has a cyclomatic complexity of N. Extract each decision into a named predicate or a lookup."
+        },
+        "unbounded-collection-read": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This query reads a collection with no LIMIT, so it returns every matching row. Add an explicit LIMIT and paginate when the caller needs everything."
+        },
+        "for-of-accumulation": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This for..of loop builds an array by pushing into it. Use map, filter, flatMap or reduce instead."
+        },
+        "config-behaviour": {
+          "type": "boolean",
+          "default": true,
+          "description": "structural layer: This .config.ts file declares a function. Move the behaviour into the surface's own module."
+        },
+        "if-chain-dispatch": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: These N branches dispatch on one subject. Declare a Record or Map from the subject's value to the handler."
+        },
+        "literal-union-enum": {
+          "type": "boolean",
+          "default": true,
+          "deprecated": true,
+          "description": "Deprecated no-op compatibility ID for existing toggles and exemptions. Type-only literal unions are allowed. This ID does not control enum-declaration."
+        },
+        "optional-property": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This property is optional. Make it required and default it at the boundary, or model the states as a discriminated union."
+        },
+        "optional-parameter": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This parameter is optional. Give it a default value, or model the absence as an `Outcome` from lib/outcome.ts."
+        },
+        "optional-method": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This method is optional. Make it required and implemented on every path, or model the states as a discriminated union."
+        },
+        "optional-class-member": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This class member is optional. Initialise or implement it where the class is constructed, or model the states as a discriminated union."
+        },
+        "readonly-collection-signature": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This signature hands over a mutable array. Declare it as `readonly T[]` or `ReadonlyArray<T>`."
+        },
+        "readonly-type-member": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This property is mutable. Add `readonly`, and build a new object when a layer needs a changed copy."
+        },
+        "scalar-failure-return": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This async operation reports its failure as a bare boolean or number, so a caller cannot tell the answer from the error. Return an outcome value that names the failure reason."
+        },
+        "discarded-outcome": {
+          "type": "boolean",
+          "default": true,
+          "description": "behavioural layer: This call returns an Outcome and nothing reads the result, so its failure branch is unreachable. Assign the result and narrow `succeeded`, or log the failure where the call is best effort."
+        },
+        "unread-scalar-result": {
+          "type": "boolean",
+          "default": true,
+          "description": "behavioural layer: This call's declared result is a bare boolean or number and nothing reads it, so the failure channel exists only in the signature. Read the result and act on it, or narrow the callee to a `void` result."
+        },
+        "enum-placement": {
+          "type": "boolean",
+          "default": true,
+          "deprecated": true,
+          "description": "Deprecated no-op compatibility ID for existing toggles and exemptions. Enum relocation is no longer checked. This ID controls neither enum-declaration nor constant-object-placement."
+        },
+        "constant-object-placement": {
+          "type": "boolean",
+          "default": true,
+          "description": "structural layer: Move a named constant object from an implementation module to its sibling .config.ts only when the module's config_weight earns that file."
+        },
+        "import-cycle": {
+          "type": "boolean",
+          "default": true,
+          "description": "structural layer: This import closes a cycle: the file it names imports back into this one, so module initialisation order decides what this file sees. Lift the shared symbols into a module at or above the shallower of the two, or invert one direction with a callback."
+        },
+        "redundant-allowed-import": {
+          "type": "boolean",
+          "default": true,
+          "description": "structural layer: Surface 'name' (dagOrder N) grants 'name' (dagOrder N), which the dag already permits. Delete the entry from its allowedImports list."
+        },
+        "stale-exemption": {
+          "type": "boolean",
+          "default": true,
+          "description": "structural layer: The exemption for `{s}` covers `{s}`, which matches no file in this run. Fix the path, or delete the entry."
+        },
+        "shared-type-placement": {
+          "type": "boolean",
+          "default": true,
+          "description": "structural layer: This type is imported from another directory, so this module's behaviour is coupled to it. Declare it in name.types.ts instead."
+        },
+        "export-without-consumer": {
+          "type": "boolean",
+          "default": true,
+          "description": "structural layer: `name` is exported but no other module names it. Drop the `export` keyword, or have another module name it."
+        },
+        "duplicated-function-body": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: `name` has a byte-identical body in another file. Lift the implementation into one shared declaration and import it from both call sites."
+        },
+        "duplicated-statement-text": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This statement is written more than once in the run. Declare it once as a module-level constant, or as one exported helper both call sites call."
+        },
+        "duplicated-user-facing-copy": {
+          "type": "boolean",
+          "default": true,
+          "description": "cosmetic layer: This sentence is written in three or more files. Declare it once in the owning surface's `.config.ts` and import it, or lift it to the shared module when several surfaces need it."
+        },
+        "repeated-inline-copy": {
+          "type": "boolean",
+          "default": true,
+          "description": "cosmetic layer: This sentence is written more than once in this file. Declare it once as a module-level constant, or as an entry in the owning `.config.ts`, and name it at both sites."
+        },
+        "literal-duplicating-config-value": {
+          "type": "boolean",
+          "default": true,
+          "description": "cosmetic layer: This literal duplicates `name`, which the surface's own `.config.ts` already declares. Reference the constant member instead."
+        },
+        "duplicated-computation": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This computation is written in N other files. Extract it into a shared function both call sites import."
+        },
+        "renamed-duplicate-body": {
+          "type": "boolean",
+          "default": true,
+          "description": "resilience layer: This body is a byte-identical copy of a declaration another file writes under a different name. Lift the implementation into one shared declaration and import it from both call sites."
+        },
+        "unused-import": {
+          "type": "boolean",
+          "default": true,
+          "description": "hygiene layer: This import is unused."
+        },
+        "unused-variable": {
+          "type": "boolean",
+          "default": true,
+          "description": "hygiene layer: This variable name is unused."
+        },
+        "prefer-const": {
+          "type": "boolean",
+          "default": true,
+          "description": "hygiene layer: This let declares a variable that is only assigned once."
+        },
+        "constant-condition": {
+          "type": "boolean",
+          "default": true,
+          "description": "hygiene layer: This condition always evaluates to the same value."
+        },
+        "unreachable-code": {
+          "type": "boolean",
+          "default": true,
+          "description": "hygiene layer: This code will never be reached."
+        }
+      }
+    },
+    "exemptions": {
+      "type": "array",
+      "default": [],
+      "description": "per-rule carve-outs. an entry silences its rule in the files and directories it names and nowhere else, which is the narrow form of the toggle: a rule whose own message allows a third-party boundary needs the project to say where that boundary is",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "paths",
+          "reason"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "description": "a rule name from `grimuah rules`"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "repo-relative files or directories, a directory covers every file under it"
+          },
+          "reason": {
+            "type": "string",
+            "description": "why the carve-out exists"
+          }
+        }
+      }
+    },
+    "rootLib": {
+      "type": "object",
+      "description": "optional root-level lib/ surface at depth 0, shallower than everything in src/",
+      "required": [
+        "enabled",
+        "path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "whether a root-level lib/ directory exists alongside src/"
+        },
+        "path": {
+          "type": "string",
+          "description": "path to the root lib directory (default: 'lib')"
+        }
+      },
+      "default": {
+        "enabled": false,
+        "path": "lib"
+      }
+    }
+  }
+}
