@@ -52,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/CadeXLegend/grimuah/main/install.sh
 
 | build           | Tradeoff         | size on linux x86_64 |
 | --------------- | ---------------- | -------------------- |
-| `release-safe`  | size             | ~978 kb              |
+| `release-safe`  | bigger size      | ~978 kb              |
 | `release-small` | no safety checks | ~566 kb              |
 
 ## 🪄 Spinning up a project
