@@ -12,26 +12,23 @@ const field_count = 3;
 const manifest = @embedFile("package-json");
 
 /// the version this binary was built from, read out of `package.json`
-pub const current = manifestVersion();
-
-/// the string value of the `version` field in a package manifest
 ///
 /// the manifest is a fixed file the build embeds, so a missing or malformed
 /// field fails the build rather than a run
-fn manifestVersion() []const u8 {
+pub const current = versionIn(manifest) orelse
+    @compileError("package.json declares no version field");
+
+/// the string value of the `version` field in a package manifest, or null when
+/// the manifest carries no string there
+fn versionIn(source: []const u8) ?[]const u8 {
     const key = "\"version\"";
-    const key_at = std.mem.indexOf(u8, manifest, key) orelse
-        @compileError("package.json declares no version field");
-    const after_key = manifest[key_at + key.len ..];
-    const colon_at = std.mem.indexOfScalar(u8, after_key, ':') orelse
-        @compileError("package.json version field has no value");
+    const key_at = std.mem.indexOf(u8, source, key) orelse return null;
+    const after_key = source[key_at + key.len ..];
+    const colon_at = std.mem.indexOfScalar(u8, after_key, ':') orelse return null;
     const after_colon = std.mem.trimStart(u8, after_key[colon_at + 1 ..], " \t\r\n");
-    if (after_colon.len == 0 or after_colon[0] != '"') {
-        @compileError("package.json version field is not a string");
-    }
+    if (after_colon.len == 0 or after_colon[0] != '"') return null;
     const value = after_colon[1..];
-    const end_at = std.mem.indexOfScalar(u8, value, '"') orelse
-        @compileError("package.json version field is unterminated");
+    const end_at = std.mem.indexOfScalar(u8, value, '"') orelse return null;
     return value[0..end_at];
 }
 
@@ -76,8 +73,27 @@ pub fn isNewer(candidate: []const u8, current_version: []const u8) bool {
 
 const testing = std.testing;
 
-test "the binary carries the version package.json declares" {
-    try testing.expectEqualStrings("0.2.0", current);
+test "the version is read out of a manifest that carries other fields" {
+    const source =
+        \\{
+        \\  "name": "grimuah",
+        \\  "version": "1.4.2",
+        \\  "private": true,
+        \\  "scripts": { "test": "node --test" }
+        \\}
+    ;
+    try testing.expectEqualStrings("1.4.2", versionIn(source).?);
+}
+
+test "a manifest with no version field reads as null" {
+    try testing.expect(versionIn("{\n  \"name\": \"grimuah\"\n}") == null);
+    try testing.expect(versionIn("") == null);
+}
+
+test "the binary carries a version a release tag could name" {
+    // asked as a question about the shape rather than the number: the number
+    // moves on every release, and this suite runs before the bump
+    try testing.expect(parseFields(current) != null);
 }
 
 test "a tag compares without its leading v" {
