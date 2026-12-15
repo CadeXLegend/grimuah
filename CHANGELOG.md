@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.3.0](https://github.com/CadeXLegend/grimuah/compare/v0.2.0...v0.3.0) (2026-12-15)
+
+
+### Features
+
+* added adopt for existing repos, redesigned the readme, added examples ([4ec2eaf](https://github.com/CadeXLegend/grimuah/commit/4ec2eaf44ad8300e21c3d1d4f388fcd3445971e9))
+
 ## [0.2.0](https://github.com/CadeXLegend/grimuah/compare/v0.1.5...v0.2.0) (2026-12-14)
 
 
