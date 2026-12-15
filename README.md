@@ -1,12 +1,20 @@
-# grimuah 📖👩‍🍳💋🤌
+<p align="center">
+  <img
+    width="400"
+    src="media/logo.png"
+    alt="grimuah"
+  />
+</p>
 
-[![Zig](https://img.shields.io/badge/language-Zig-%23F7A41D)](https://ziglang.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6)](https://www.typescriptlang.org/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Build](https://img.shields.io/github/actions/workflow/status/CadeXLegend/grimuah/build.yaml)](https://github.com/CadeXLegend/grimuah/actions/workflows/build.yaml)
-[![Release](https://img.shields.io/github/v/release/CadeXLegend/grimuah?color=blue)](https://github.com/CadeXLegend/grimuah/releases)
+<p align="center">
+  <a href="https://ziglang.org/"><img src="https://img.shields.io/badge/language-Zig-%23F7A41D" alt="Zig" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-6.0-3178C6" alt="TypeScript" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="license MIT" /></a>
+  <a href="https://github.com/CadeXLegend/grimuah/actions/workflows/build.yaml"><img src="https://img.shields.io/github/actions/workflow/status/CadeXLegend/grimuah/build.yaml" alt="build" /></a>
+  <a href="https://github.com/CadeXLegend/grimuah/releases"><img src="https://img.shields.io/github/v/release/CadeXLegend/grimuah?color=blue" alt="release" /></a>
+</p>
 
-The grimoire for codebase architecture 🤌
+<p align="center">The grimoire for codebase architecture 🤌</p>
 
 ## ⚡ At a glance
 
