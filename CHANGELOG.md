@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.3.1](https://github.com/CadeXLegend/grimuah/compare/v0.3.0...v0.3.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **version:** stop the version test naming a release number ([a634041](https://github.com/CadeXLegend/grimuah/commit/a63404124b516f29c54f7ad488dc0de282bd5342))
+
 ## [0.3.0](https://github.com/CadeXLegend/grimuah/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 
