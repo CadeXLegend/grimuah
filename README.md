@@ -154,7 +154,9 @@ See [examples](examples/) for complete configs, the five presets as summoned, an
 | `skills`           | lists or installs the agent skills carried in the binary                                       |
 | `self-update`      | replaces the binary with the latest release                                                    |
 
-> `upgrade` is an alias of `sync`, and `init` of `summon`
+> `upgrade` is an alias of `sync`
+>
+> `init` is an alias of `summon`
 
 ## 📚 Further reading
 
