@@ -165,7 +165,3 @@ See [examples](examples/) for complete configs, the five presets as summoned, an
 | [CONCEPTS.md](CONCEPTS.md)     | identity, surfaces, innate members, the dag, the config file, and the two enforcement tiers            |
 | [RULES.md](RULES.md)           | every rule, grouped by layer, with its severity                                                        |
 | [PHILOSOPHY.md](PHILOSOPHY.md) | the reasoning behind the approach this project takes to its rules, structures, concepts, and execution |
-
-## 📄 License
-
-MIT, see [LICENSE](LICENSE).
