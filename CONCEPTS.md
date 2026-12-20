@@ -165,27 +165,11 @@ config lives next to its consumer
 
 a config file follows the same import constraints as any other file in its surface
 
-a config also has to earn its file, because three constants under one roof are still three constants
-
-`constant-object-placement` uses the existing `config_weight` calculation, with a threshold of four
-
-it warns about a named runtime vocabulary only at `config_weight >= 4` or when the matching sibling config already exists
-
-this is a file-level weight, not a minimum number of members in each object
+it is justified in existing when there's four or more config values floating arpuns in a non-config code file and they aren't regex
 
 a sibling config matches the module's stem, so `afk.service.ts` pairs with `afk.service.config.ts`, not a neighbor's config
 
 below the threshold, without that sibling, a small vocabulary stays beside its consumer
-
-a runtime vocabulary uses a const object with `as const`, with optional `Object.freeze` for shallow runtime immutability
-
-the object remains at runtime, while `as const` and types erase
-
-a type-only literal union belongs in a type contract and needs no runtime object
-
-executable TypeScript `enum` and `const enum` declarations are errors under `enum-declaration`, regardless of placement
-
-[RULES.md](RULES.md#structural) lists the placement rule and [PHILOSOPHY.md](PHILOSOPHY.md#everything-must-justify-its-existence) explains the threshold
 
 **`.spec.ts`**: tests
 
