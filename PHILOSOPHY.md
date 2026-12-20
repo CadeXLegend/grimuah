@@ -27,41 +27,15 @@ a folder with one file has not earned its place as a surface
 
 it is a leaf node that belongs at a higher scope, and the singleton warning says so
 
-a config option that never changes is not config
-
-it is a hardcoded value with extra indirection
-
-a `.config.ts` that would hold three entries is not config either
-
-a second file adds indirection for constants the module already declares
-
-`constant-object-placement` keeps the existing `config_weight >= 4` threshold
-
-an existing matching sibling config also opens that gate, because adding to it creates no new file
-
-this warning places named runtime vocabularies, not type-only literal unions
-
-a type-only union needs no runtime object
-
-a runtime vocabulary uses a const object with `as const`, not an executable TypeScript `enum` or `const enum`
-
-the object remains at runtime, while `as const` and types erase
-
-`Object.freeze` is optional when shallow runtime immutability is useful
-
 a lint rule that never fires is noise
 
 justification does not mean aggressive deletion
 
-it means awareness
+it means awareness and continuous evlauation
 
 every surface, every file, every abstraction should carry a mental note of why it exists
 
 when the justification is gone, the thing should go with it
-
-the same test applies to the tool
-
-the rule engine exists because a project needs one lint gate, not one lint gate per plugin, and a rule that costs a syntax-tree traversal on every file whether or not it can match is a rule that has not justified its cost
 
 ---
 
